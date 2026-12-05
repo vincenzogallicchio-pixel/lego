@@ -234,7 +234,7 @@ function tabSquadre(){
         t.logo?h("button",{class:"sec small",onclick:()=>{t.logo=null;cambia();}},"Togli foto"):null),
       h("p",{class:"muted",style:"margin:14px 0 6px"},"Colore"),
       h("div",{class:"sw"},COLORS.map(c=>h("button",{style:"background:"+c,"aria-label":"Colore","aria-pressed":String(t.color===c),onclick:()=>{t.color=c;cambia();}}))),
-      S.teams.length>1?h("div",{style:"margin-top:16px"},h("button",{class:"sec small",onclick:()=>{if(confirm("Eliminare «"+t.name+"»?")){S.teams.splice(i,1);cambia();}}},"Elimina squadra")):null
+      S.teams.length>1?h("div",{style:"margin-top:16px"},h("button",{class:"sec small",onclick:async()=>{if(await conferma("Eliminare «"+t.name+"»?")){S.teams.splice(i,1);cambia();}}},"Elimina squadra")):null
     ));
   });
   const wrap=h("div",null,grid);
@@ -412,7 +412,16 @@ function adatta(){
 window.addEventListener("resize",adatta);adatta();
 
 /* ================= STRUMENTI ================= */
-$("#fs").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();};
+$("#fs").onclick=()=>{try{const r=document.fullscreenElement?document.exitFullscreen():(document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen());if(r&&r.catch)r.catch(()=>{});}catch(e){}};
+function conferma(msg,solo){
+  return new Promise(res=>{
+    const d=h("dialog",null,h("p",{style:"font-size:24px;font-weight:700;margin:0 0 20px"},msg));
+    const chiudi=v=>{d.close();d.remove();res(v);};
+    d.append(h("div",{class:"row"},h("button",{onclick:()=>chiudi(true)},solo?"OK":"Conferma"),solo?null:h("button",{class:"sec",onclick:()=>chiudi(false)},"Annulla")));
+    d.addEventListener("cancel",()=>{d.remove();res(false);});
+    document.body.append(d);d.showModal();
+  });
+}
 const dlg=$("#dlg");
 $("#menu").onclick=()=>dlg.showModal();
 $("#close").onclick=()=>dlg.close();
@@ -424,10 +433,10 @@ $("#exp").onclick=()=>{
 $("#imp").onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.teams))throw 0;S=d;S.quiz=Object.assign({idx:0,filtro:"tutte",pt:2,ord:null},S.quiz||{});salva();dlg.close();render();}catch(x){alert("File non valido.");}};
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.teams))throw 0;S=d;S.quiz=Object.assign({idx:0,filtro:"tutte",pt:2,ord:null},S.quiz||{});salva();dlg.close();render();}catch(x){conferma("File non valido.",true);}};
   r.readAsText(f);
 };
-$("#reset").onclick=()=>{if(confirm("Azzerare punti e badge di tutte le squadre?")){S.teams.forEach(t=>{t.points=0;t.badges=[];});quizAssegnati={};salva();dlg.close();render();}};
+$("#reset").onclick=async()=>{if(await conferma("Azzerare punti e badge di tutte le squadre?")){S.teams.forEach(t=>{t.points=0;t.badges=[];});quizAssegnati={};salva();dlg.close();render();}};
 </script>
 </body>
 </html>
