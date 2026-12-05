@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: bacheca-bioglow
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: claude/busy-mayer-lbzwyb
+    buildCommand: cd bacheca && npm ci
+    startCommand: cd bacheca && node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
