@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bacheca BIOGLOW · Corso LEGO</title>
+<style>
+:root{
+  --forest:#1F5139; --leaf:#3E9B4F; --pale:#EAF4E1; --gold:#F2B632; --purple:#A867BA;
+  --red:#D9453D; --blue:#2C7DA0; --bark:#8B5E3C; --ink:#1B2A22; --white:#fff; --line:#9BB8A4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:20px;color:var(--ink);background:var(--pale);display:flex;flex-direction:column}
+h1,h2,h3{font-family:Cambria,Caladea,Georgia,serif;color:var(--forest);margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:56px;padding:0 22px;background:var(--forest);color:#fff;font-weight:700}
+button:hover{filter:brightness(1.1)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+button.sec{background:#fff;color:var(--forest);border:2px solid var(--forest)}
+button.gold{background:var(--gold);color:var(--ink)}
+button.red{background:var(--red)}
+button.small{min-height:44px;padding:0 14px;font-size:17px}
+button:disabled{opacity:.4;cursor:default}
+input,select{font:inherit;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:#fff;color:var(--ink)}
+header{background:var(--forest);color:#fff;display:flex;align-items:center;gap:18px;padding:10px 22px}
+header h1{color:#fff;font-size:28px;white-space:nowrap}
+header h1 span{color:var(--gold)}
+nav{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+nav button{background:transparent;color:#fff;border:2px solid transparent;min-height:50px}
+nav button[aria-selected="true"]{background:#fff;color:var(--forest)}
+.tools{display:flex;gap:8px;align-items:center}
+.tools button{background:rgba(255,255,255,.16);min-height:46px;padding:0 14px;font-size:17px}
+#pill{background:var(--gold);color:var(--ink);border-radius:999px;padding:6px 16px;font-weight:800;font-size:22px;display:none;white-space:nowrap}
+#pill.on{display:block}#pill.end{background:var(--red);color:#fff}
+main{flex:1;overflow:auto;padding:22px 26px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr))}
+.card{background:#fff;border-radius:20px;padding:20px;box-shadow:0 2px 0 rgba(31,81,57,.12)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.space{justify-content:space-between}
+.logo{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:48px;background:var(--pale);overflow:hidden;flex:none;border:4px solid var(--c,var(--leaf))}
+.logo img{width:100%;height:100%;object-fit:cover}
+.icons{display:flex;flex-wrap:wrap;gap:6px}
+.icons button{min-height:48px;width:48px;padding:0;font-size:26px;background:var(--pale)}
+.icons button[aria-pressed="true"]{outline:4px solid var(--gold)}
+.sw{display:flex;gap:8px}.sw button{width:42px;min-height:42px;padding:0;border-radius:50%}
+.sw button[aria-pressed="true"]{outline:4px solid var(--ink)}
+.pts{font-family:Cambria,Georgia,serif;font-weight:700;font-size:84px;line-height:1;color:var(--forest);min-width:110px;text-align:center}
+.badge{min-height:46px;padding:0 14px;font-size:16px;background:var(--pale);color:var(--forest);border:2px dashed var(--line)}
+.badge[aria-pressed="true"]{background:var(--gold);color:var(--ink);border:2px solid var(--gold)}
+.big{font-family:Cambria,Georgia,serif;font-weight:700;font-size:clamp(90px,17vw,260px);line-height:1;color:var(--forest);text-align:center;font-variant-numeric:tabular-nums}
+.big.warn{color:var(--gold)}.big.end{color:var(--red);animation:blink .7s infinite}
+@keyframes blink{50%{opacity:.35}}
+.chips{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+.opt{background:#fff;border-radius:18px;padding:18px 22px;font-size:26px;font-weight:700;display:flex;gap:16px;align-items:center;border:4px solid transparent;text-align:left;color:var(--ink);min-height:96px}
+.opt b{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;flex:none}
+.opt.ok{border-color:var(--leaf);background:#dff3dd}.opt.no{opacity:.4}
+.q{font-family:Cambria,Georgia,serif;font-size:clamp(30px,3.4vw,52px);font-weight:700;color:var(--forest);line-height:1.2}
+.expl{background:var(--gold);border-radius:16px;padding:14px 20px;font-size:22px;font-weight:600}
+.steps{display:grid;gap:12px}
+.step{display:flex;gap:16px;align-items:center;background:#fff;border-radius:16px;padding:14px 18px;border:4px solid transparent}
+.step.now{border-color:var(--gold)}.step.done{opacity:.5}
+.step .n{width:46px;height:46px;border-radius:50%;background:var(--leaf);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.step .t{flex:1;font-weight:700}
+.drawn{font-family:Cambria,Georgia,serif;font-size:clamp(60px,9vw,150px);font-weight:700;color:var(--forest);text-align:center;min-height:1.3em}
+.muted{color:#44634f;font-size:17px}
+.center{text-align:center}
+dialog{border:0;border-radius:20px;padding:26px;max-width:560px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+label{display:block;font-weight:700;margin:6px 0 4px}
+@media (max-width:900px){header{flex-wrap:wrap}.opts{grid-template-columns:1fr}}
+@media (max-width:700px){
+  header{padding:8px 12px;gap:8px}header h1{font-size:22px}
+  nav{flex-basis:100%;order:3;gap:4px}nav button{min-height:44px;padding:0 12px;font-size:16px}
+  .tools{margin-left:auto}main{padding:14px}.pts{font-size:64px;min-width:80px}.card{padding:14px}
+  .row{gap:8px}button{padding:0 16px}.q{font-size:28px}.opt{font-size:20px;min-height:70px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>BIOGLOW <span>Bacheca</span></h1>
+  <nav role="tablist" id="nav"></nav>
+  <div id="pill" role="timer" aria-live="off"></div>
+  <div class="tools">
+    <button id="fs" title="Schermo intero">Schermo intero</button>
+    <button id="menu" title="Salva e ripristina">Dati</button>
+  </div>
+</header>
+<main id="main"></main>
+<dialog id="dlg">
+  <h2>Salva e ripristina</h2>
+  <p class="muted">I dati (squadre, punti, badge) restano nel browser di questo computer. Per spostarli su un altro dispositivo, scarica il file e caricalo di là.</p>
+  <div class="row"><button id="exp">Scarica copia</button><label class="small" style="margin:0"><input type="file" id="imp" accept="application/json" style="display:none"><span class="sec" style="display:inline-flex;align-items:center;min-height:56px;padding:0 22px;border-radius:14px;border:2px solid var(--forest);font-weight:700;color:var(--forest);cursor:pointer">Carica copia</span></label></div>
+  <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
+  <div class="row"><button id="reset" class="red">Azzera punti e badge</button><button id="close" class="sec">Chiudi</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ================= DATI ================= */
+const ICONS = ["🌿","🦋","🐜","🐸","🍄","🦉","🐝","🌳","🦊","🐢","🐛","🌸","🦎","🐦","🐟","🍃"];
+const COLORS = ["#3E9B4F","#2C7DA0","#A867BA","#F2B632","#D9453D","#8B5E3C"];
+const BADGES = ["Teamwork","Inclusione","Impatto","Divertimento","Scoperta","Innovazione","Gracious Professionalism","Coopertition"];
+const CARTE = ["Sole","Bombo","Fungo","Roccia","Erba","Topo","Lombrico","Formica","Ragno","Fiume","Picchio","Pioggia","Foglia secca","Farfalla","Fiore","Albero","Serpente","Rana","Lumaca","Foglia viva","Gufo","Scoiattolo","Suolo","Cervo"];
+const RUOLI = ["Capitano","Designer creativo","Ricercatore","Comunicatore","Project manager","Manager dei materiali","Costruttore","Stratega delle missioni","Programmatore"];
+const COLORI_OPT = ["#3E9B4F","#2C7DA0","#A867BA","#D9453D"];
+
+const QUIZ = [
+ {l:"l1",q:"Quante aree vengono valutate nella FLL Challenge?",o:["2","3","4","6"],c:2,e:"Core Values, Progetto innovativo, Robot Design e Robot Game."},
+ {l:"l1",q:"Quanto vale ciascuna delle aree sul risultato complessivo?",o:["10%","20%","25%","50%"],c:2,e:"Le quattro aree contano allo stesso modo: 25% ciascuna."},
+ {l:"l1",q:"Quanto dura un round di Robot Game?",o:["1 minuto","2 minuti e 30 secondi","5 minuti","10 minuti"],c:1,e:"Il round dura 2 minuti e 30 secondi."},
+ {l:"l1",q:"Quanti round ufficiali si giocano e quale punteggio conta?",o:["1 round, quello unico","3 round, vale il migliore","3 round, vale la somma","5 round, vale l'ultimo"],c:1,e:"Tre round ufficiali: conta solo il punteggio migliore."},
+ {l:"l1",q:"Quanto può durare la presentazione del Progetto innovativo?",o:["1 minuto","5 minuti","15 minuti","35 minuti"],c:1,e:"Al massimo 5 minuti. I giudici interrompono se si supera il tempo."},
+ {l:"l1",q:"Quanti sono i Core Values di FIRST?",o:["3","4","6","9"],c:2,e:"Sono sei: Teamwork, Inclusione, Impatto, Divertimento, Scoperta, Innovazione."},
+ {l:"l1",q:"Quale NON è un Core Value?",o:["Teamwork","Inclusione","Velocità","Scoperta"],c:2,e:"Velocità non è un Core Value."},
+ {l:"l1",q:"Cosa significa Coopertition?",o:["Competere senza regole","Aiutarsi tra squadre anche mentre si gareggia","Vincere a ogni costo","Lavorare ognuno da solo"],c:1,e:"Imparare è più importante che vincere: ci aiutiamo anche mentre gareggiamo."},
+ {l:"l1",q:"Quale ruolo scrive i programmi del robot?",o:["Capitano","Comunicatore","Programmatore","Manager dei materiali"],c:2,e:"Il Programmatore crea i programmi nell'app."},
+ {l:"l1",q:"Qual è il tema della stagione 2026-27?",o:["Dinosauri","Biodiversità (BIOGLOW)","Oceani","Spazio"],c:1,e:"BIOGLOW: la biodiversità, con le foreste pluviali al centro."},
+ {l:"l1",q:"Quante missioni ha il Robot Game BIOGLOW?",o:["10","12","15","20"],c:2,e:"Sono 15 missioni."},
+ {l:"robot",q:"Dopo il lancio, il robot deve essere…",o:["Telecomandato","Autonomo","Spinto a mano","Guidato dal tecnico"],c:1,e:"Il robot lavora da solo secondo il programma. I telecomandi non sono ammessi."},
+ {l:"robot",q:"Quanti motori può avere al massimo il robot?",o:["2","3","4","6"],c:2,e:"Al massimo 4 motori e un solo hub per round."},
+ {l:"l1",q:"Cosa chiede il Progetto innovativo di quest'anno?",o:["Costruire un drone","Trovare un problema che minaccia la biodiversità e proporre una soluzione","Disegnare un logo","Programmare un videogioco"],c:1,e:"Un problema per la biodiversità e una soluzione innovativa per proteggerla."},
+ {l:"l2",q:"Cos'è un ecosistema?",o:["Un solo animale","Esseri viventi e ambiente che interagiscono","Una foresta senza animali","Un tipo di robot"],c:1,e:"Viventi e ambiente fisico che interagiscono tra loro."},
+ {l:"l2",q:"Quale di questi è un elemento abiotico?",o:["Fungo","Roccia","Formica","Albero"],c:1,e:"Abiotico = non vivente: roccia, acqua, luce, aria."},
+ {l:"l2",q:"Quale di questi è un elemento biotico?",o:["Pioggia","Roccia","Rana","Fiume"],c:2,e:"Biotico = vivente: la rana è un essere vivente."},
+ {l:"l2",q:"Cos'è la biodiversità?",o:["La varietà della vita","Un tipo di plastica","Il numero di alberi","Una malattia"],c:0,e:"La varietà della vita: tante specie in tanti habitat."},
+ {l:"l2",q:"Chi è un impollinatore?",o:["Ape","Roccia","Lombrico","Fiume"],c:0,e:"Gli impollinatori portano il polline da un fiore all'altro: api, bombi, farfalle."},
+ {l:"l2",q:"Un predatore è un animale che…",o:["Mangia solo piante","Caccia e mangia altri animali","Vive nelle caverne","Non mangia mai"],c:1,e:"Il predatore caccia le sue prede."},
+ {l:"l2",q:"Cos'è il mimetismo (camouflage)?",o:["Cambiare nome","Confondersi con l'ambiente","Volare via","Dormire di giorno"],c:1,e:"Un organismo mimetizzato si confonde con ciò che lo circonda."},
+ {l:"l2",q:"Cos'è la metamorfosi?",o:["Mangiare molto","Cambiare forma nella vita, come bruco→farfalla","Migrare d'inverno","Fare un nido"],c:1,e:"Alcuni animali cambiano forma da giovani ad adulti."},
+ {l:"l2",q:"Cosa descrive una catena alimentare?",o:["Dove vive un animale","Chi mangia chi","Il clima","Il peso di un animale"],c:1,e:"Chi mangia chi: la strada dell'energia in un ecosistema."},
+ {l:"l2",q:"Nel gioco del gomitolo, cosa rappresenta il filo?",o:["Il tempo","I collegamenti tra gli elementi","La velocità","La distanza"],c:1,e:"Mostra come gli elementi di un ecosistema dipendono gli uni dagli altri."},
+ {l:"l2",q:"Qual è l'idea del Core Value Scoperta?",o:["Vincere sempre","Esplorare nuove idee e abilità","Non sbagliare mai","Lavorare da soli"],c:1,e:"Esploriamo nuove idee e abilità: facciamo domande e proviamo."},
+ {l:"l3",q:"Cos'è una specie chiave?",o:["La specie più numerosa","Una specie con un effetto molto grande sull'ecosistema rispetto alla sua quantità","Una specie rara","Una specie da compagnia"],c:1,e:"Se sparisce, l'ecosistema può cambiare molto, anche se è poco numerosa."},
+ {l:"l3",q:"Cos'è una specie invasiva?",o:["Una specie nativa","Una specie introdotta che danneggia l'ecosistema","Una specie estinta","Un animale domestico"],c:1,e:"Introdotta dall'uomo, compete o danneggia le specie native."}
+];
+
+const SCALETTE = {
+ l1:{nome:"Lezione 1 · Benvenuti in BIOGLOW",passi:[["Accoglienza e provocazione",5],["La gara FLL",15],["Squadre e ruoli",7],["Cosa abbiamo in comune?",13],["Le 15 missioni",14],["Riflessione e chiusura",6]]},
+ l2:{nome:"Lezione 2 · La rete della vita",passi:[["Ripasso",5],["Le parole della natura",10],["Il gioco del gomitolo",15],["Caccia al tesoro",17],["Nome e logo",10],["Chiusura",3]]}
+};
+const TAB = [["squadre","Squadre"],["punti","Punti e badge"],["quiz","Quiz"],["timer","Timer"],["scaletta","Scaletta"],["sorteggio","Sorteggio"]];
+const FILTRI = [["tutte","Tutte"],["l1","Lezione 1 · La gara"],["l2","Lezione 2 · La natura"],["l3","Lezione 3 · Specie"],["robot","Robot"]];
+
+/* ================= STATO ================= */
+const KEY = "bioglow-bacheca-v1";
+function nuovoTeam(i){return {id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"Squadra "+i,icon:ICONS[(i-1)%ICONS.length],logo:null,color:COLORS[(i-1)%COLORS.length],points:0,badges:[]};}
+function stato0(){return {teams:[nuovoTeam(1),nuovoTeam(2)],tab:"squadre",quiz:{idx:0,filtro:"tutte",pt:2,ord:null},scal:"l1"};}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null;}
+if(!S||!Array.isArray(S.teams)||!S.teams.length)S=stato0();
+S.quiz=Object.assign({idx:0,filtro:"tutte",pt:2,ord:null},S.quiz||{});
+function salva(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function cambia(){salva();render();}
+
+/* ================= HELPER DOM ================= */
+function h(tag,attrs,...kids){
+  const el=document.createElement(tag);
+  for(const k in (attrs||{})){
+    const v=attrs[k];
+    if(k==="class")el.className=v;
+    else if(k==="style")el.setAttribute("style",v);
+    else if(k.startsWith("on"))el.addEventListener(k.slice(2),v);
+    else if(v===true)el.setAttribute(k,"");
+    else if(v!==false&&v!=null)el.setAttribute(k,v);
+  }
+  kids.flat().forEach(c=>{if(c==null||c===false)return;el.append(c.nodeType?c:document.createTextNode(c));});
+  return el;
+}
+const $=s=>document.querySelector(s);
+function logoEl(t,size){
+  const d=h("div",{class:"logo",style:"--c:"+t.color+(size?";width:"+size+"px;height:"+size+"px;font-size:"+(size*0.55)+"px":"")});
+  if(t.logo){d.append(h("img",{src:t.logo,alt:"Logo "+t.name}));}else d.textContent=t.icon;
+  return d;
+}
+
+/* ================= TIMER GLOBALE ================= */
+const T={label:"",total:0,end:0,rem:0,run:false,done:false,raf:null};
+let audioCtx=null;
+function beep(n){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    for(let i=0;i<n;i++){
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.frequency.value=i===n-1?1000:700;o.connect(g);g.connect(audioCtx.destination);
+      const t0=audioCtx.currentTime+i*0.35;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.5,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
+      o.start(t0);o.stop(t0+0.32);
+    }
+  }catch(e){}
+}
+function fmt(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function timerSet(sec,label){T.label=label||"";T.total=sec*1000;T.rem=T.total;T.run=false;T.done=false;cancelAnimationFrame(T.raf);aggiornaTimer();}
+function timerStart(){
+  if(T.total<=0)return;
+  if(T.done||T.rem<=0){T.rem=T.total;T.done=false;}
+  audioCtx=audioCtx||null; try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();}catch(e){}
+  T.end=performance.now()+T.rem;T.run=true;tick();
+}
+function timerPause(){if(!T.run)return;T.rem=T.end-performance.now();T.run=false;cancelAnimationFrame(T.raf);aggiornaTimer();}
+function timerReset(){T.rem=T.total;T.run=false;T.done=false;cancelAnimationFrame(T.raf);aggiornaTimer();}
+function tick(){
+  if(!T.run)return;
+  T.rem=T.end-performance.now();
+  if(T.rem<=0){T.rem=0;T.run=false;T.done=true;beep(3);aggiornaTimer();return;}
+  aggiornaTimer();T.raf=requestAnimationFrame(tick);
+}
+function aggiornaTimer(){
+  const attivo=T.total>0&&(T.run||T.done||T.rem<T.total);
+  const p=$("#pill");
+  p.className=attivo?(T.done?"on end":"on"):"";
+  p.textContent=attivo?(T.label?T.label+" · ":"")+fmt(T.rem):"";
+  const b=$("#bigtimer");
+  if(b){
+    b.textContent=fmt(T.rem);
+    b.className="big"+(T.done?" end":(T.run&&T.rem<=10000?" warn":""));
+  }
+  const bs=$("#bst");if(bs)bs.textContent=T.run?"Pausa":(T.done?"Ricomincia":"Avvia");
+  const lb=$("#tlabel");if(lb)lb.textContent=T.label||"";
+}
+
+/* ================= TAB: SQUADRE ================= */
+function tabSquadre(){
+  const grid=h("div",{class:"grid"});
+  S.teams.forEach((t,i)=>{
+    const nome=h("input",{type:"text",value:t.name,maxlength:"28","aria-label":"Nome squadra",onchange:e=>{t.name=e.target.value.trim()||"Squadra "+(i+1);cambia();},style:"flex:1;min-width:180px;font-weight:700;font-size:24px"});
+    const file=h("input",{type:"file",accept:"image/*",style:"display:none",onchange:e=>caricaLogo(e.target.files[0],t)});
+    grid.append(h("div",{class:"card"},
+      h("div",{class:"row"},logoEl(t),nome),
+      h("p",{class:"muted"},"Scegli un simbolo oppure carica una foto del logo disegnato:"),
+      h("div",{class:"icons"},ICONS.map(ic=>h("button",{"aria-pressed":String(!t.logo&&t.icon===ic),"aria-label":"Simbolo "+ic,onclick:()=>{t.icon=ic;t.logo=null;cambia();}},ic))),
+      h("div",{class:"row",style:"margin-top:12px"},
+        h("button",{class:"sec small",onclick:()=>file.click()},"Carica logo"),file,
+        t.logo?h("button",{class:"sec small",onclick:()=>{t.logo=null;cambia();}},"Togli foto"):null),
+      h("p",{class:"muted",style:"margin:14px 0 6px"},"Colore"),
+      h("div",{class:"sw"},COLORS.map(c=>h("button",{style:"background:"+c,"aria-label":"Colore","aria-pressed":String(t.color===c),onclick:()=>{t.color=c;cambia();}}))),
+      S.teams.length>1?h("div",{style:"margin-top:16px"},h("button",{class:"sec small",onclick:()=>{if(confirm("Eliminare «"+t.name+"»?")){S.teams.splice(i,1);cambia();}}},"Elimina squadra")):null
+    ));
+  });
+  const wrap=h("div",null,grid);
+  if(S.teams.length<6)wrap.append(h("div",{style:"margin-top:22px"},h("button",{class:"gold",onclick:()=>{S.teams.push(nuovoTeam(S.teams.length+1));cambia();}},"+ Aggiungi squadra")));
+  return wrap;
+}
+function caricaLogo(f,t){
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      const c=document.createElement("canvas");const m=256,k=Math.min(1,m/Math.max(im.width,im.height));
+      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      t.logo=c.toDataURL("image/jpeg",0.85);cambia();
+    };
+    im.src=r.result;
+  };
+  r.readAsDataURL(f);
+}
+
+/* ================= TAB: PUNTI ================= */
+function tabPunti(){
+  const grid=h("div",{class:"grid",style:"grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))"});
+  S.teams.forEach(t=>{
+    const pe=h("div",{class:"pts","aria-live":"polite"},String(t.points));
+    const add=n=>{t.points=Math.max(0,t.points+n);cambia();};
+    grid.append(h("div",{class:"card"},
+      h("div",{class:"row"},logoEl(t),h("h2",{style:"flex:1"},t.name)),
+      h("div",{class:"row",style:"justify-content:center;margin:12px 0"},
+        h("button",{class:"sec",onclick:()=>add(-1),"aria-label":"Togli un punto"},"−1"),pe,
+        h("button",{onclick:()=>add(1),"aria-label":"Aggiungi un punto"},"+1"),
+        h("button",{class:"gold",onclick:()=>add(5)},"+5")),
+      h("p",{class:"muted",style:"margin:6px 0"},"Badge (tocca per assegnare o togliere)"),
+      h("div",{class:"row"},BADGES.map(b=>{
+        const has=t.badges.includes(b);
+        return h("button",{class:"badge","aria-pressed":String(has),onclick:()=>{if(t.badges.includes(b))t.badges=t.badges.filter(x=>x!==b);else t.badges.push(b);cambia();}},(has?"★ ":"")+b);
+      }))
+    ));
+  });
+  return grid;
+}
+
+/* ================= TAB: QUIZ ================= */
+let quizMostra=false, quizAssegnati={};
+function domandeAttive(){
+  let idxs=QUIZ.map((q,i)=>i).filter(i=>S.quiz.filtro==="tutte"||QUIZ[i].l===S.quiz.filtro);
+  if(S.quiz.ord&&S.quiz.ord.length){const set=new Set(idxs);const o=S.quiz.ord.filter(i=>set.has(i));if(o.length===idxs.length)idxs=o;}
+  return idxs;
+}
+function tabQuiz(){
+  const lista=domandeAttive();
+  if(!lista.length)return h("div",{class:"card"},"Nessuna domanda per questo filtro.");
+  if(S.quiz.idx>=lista.length)S.quiz.idx=0;
+  const qi=lista[S.quiz.idx],q=QUIZ[qi];
+  const vai=d=>{S.quiz.idx=(S.quiz.idx+d+lista.length)%lista.length;quizMostra=false;quizAssegnati={};cambia();};
+  const filtro=h("select",{"aria-label":"Filtro domande",onchange:e=>{S.quiz.filtro=e.target.value;S.quiz.idx=0;S.quiz.ord=null;quizMostra=false;quizAssegnati={};cambia();}},
+    FILTRI.map(f=>h("option",{value:f[0],selected:S.quiz.filtro===f[0]},f[1])));
+  const pt=h("select",{"aria-label":"Punti per risposta",onchange:e=>{S.quiz.pt=+e.target.value;salva();}},
+    [1,2,3,5].map(n=>h("option",{value:n,selected:S.quiz.pt===n},n+(n===1?" punto":" punti"))));
+  const mescola=()=>{const a=lista.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}S.quiz.ord=a;S.quiz.idx=0;quizMostra=false;quizAssegnati={};cambia();};
+  const root=h("div",null,
+    h("div",{class:"row space"},
+      h("div",{class:"row"},filtro,pt,h("button",{class:"sec small",onclick:mescola},"Mescola")),
+      h("div",{class:"muted"},"Domanda "+(S.quiz.idx+1)+" di "+lista.length)),
+    h("div",{class:"q",style:"margin-top:20px"},q.q),
+    h("div",{class:"opts"},q.o.map((o,i)=>h("div",{class:"opt"+(quizMostra?(i===q.c?" ok":" no"):""),role:"text"},
+      h("b",{style:"background:"+COLORI_OPT[i]},"ABCD"[i]),o))),
+    quizMostra?h("div",{class:"expl"},q.e):null,
+    h("div",{class:"row",style:"margin-top:20px"},
+      h("button",{class:"sec",onclick:()=>vai(-1)},"◀ Indietro"),
+      h("button",{class:"gold",onclick:()=>{quizMostra=!quizMostra;render();}},quizMostra?"Nascondi risposta":"Mostra risposta"),
+      h("button",{onclick:()=>vai(1)},"Avanti ▶")),
+    quizMostra?h("div",{class:"card",style:"margin-top:20px"},
+      h("p",{style:"margin:0 0 10px;font-weight:700"},"Chi ha risposto bene? (+"+S.quiz.pt+" "+(S.quiz.pt===1?"punto":"punti")+")"),
+      h("div",{class:"row"},S.teams.map(t=>{
+        const gia=quizAssegnati[t.id];
+        return h("button",{class:gia?"sec":"",disabled:!!gia,onclick:()=>{t.points+=S.quiz.pt;quizAssegnati[t.id]=true;cambia();}},(gia?"✔ ":"")+t.name);
+      }))):null
+  );
+  return root;
+}
+
+/* ================= TAB: TIMER ================= */
+function tabTimer(){
+  const pre=[["Robot Game",150],["Presentazione",300],["Giuria",2100],["1 minuto",60],["3 minuti",180],["10 minuti",600]];
+  const min=h("input",{type:"number",min:"1",max:"120",value:"5",style:"width:100px","aria-label":"Minuti"});
+  return h("div",{class:"center"},
+    h("div",{class:"chips"},pre.map(p=>h("button",{class:"sec",onclick:()=>{timerSet(p[1],p[0]);}},p[0]+" · "+fmt(p[1]*1000)))),
+    h("div",{class:"row",style:"justify-content:center;margin:14px 0"},
+      h("span",{class:"muted"},"Altro:"),min,h("span",{class:"muted"},"minuti"),
+      h("button",{class:"sec small",onclick:()=>{const m=Math.max(1,Math.min(120,+min.value||1));timerSet(m*60,m+" min");}},"Imposta")),
+    h("div",{id:"tlabel",class:"muted",style:"font-size:26px;min-height:1.3em"}),
+    h("div",{id:"bigtimer",class:"big"},fmt(T.rem)),
+    h("div",{class:"row",style:"justify-content:center;margin-top:12px"},
+      h("button",{id:"bst",style:"min-width:200px;min-height:72px;font-size:28px",onclick:()=>{T.run?timerPause():timerStart();aggiornaTimer();}},T.run?"Pausa":"Avvia"),
+      h("button",{class:"sec",style:"min-height:72px;font-size:28px",onclick:timerReset},"Da capo"))
+  );
+}
+
+/* ================= TAB: SCALETTA ================= */
+let scalPasso=-1;
+function tabScaletta(){
+  const sc=SCALETTE[S.scal];
+  const sel=h("select",{"aria-label":"Lezione",onchange:e=>{S.scal=e.target.value;scalPasso=-1;cambia();}},Object.entries(SCALETTE).map(([k,v])=>h("option",{value:k,selected:S.scal===k},v.nome)));
+  let cum=0;
+  const passi=sc.passi.map((p,i)=>{
+    const da=cum;cum+=p[1];
+    return h("div",{class:"step"+(i===scalPasso?" now":"")+(i<scalPasso?" done":"")},
+      h("div",{class:"n"},String(i+1)),
+      h("div",{class:"t"},p[0],h("div",{class:"muted"},da+"–"+cum+" min · "+p[1]+" min")),
+      h("button",{class:i===scalPasso?"gold":"",onclick:()=>{scalPasso=i;timerSet(p[1]*60,p[0]);timerStart();cambia2();}},i===scalPasso?"In corso":"Avvia"));
+  });
+  return h("div",null,
+    h("div",{class:"row space"},sel,h("div",{class:"row"},
+      h("button",{class:"sec small",disabled:scalPasso<=0,onclick:()=>{const i=scalPasso-1;scalPasso=i;timerSet(sc.passi[i][1]*60,sc.passi[i][0]);timerStart();cambia2();}},"◀ Passo precedente"),
+      h("button",{class:"small",disabled:scalPasso>=sc.passi.length-1,onclick:()=>{const i=scalPasso+1;scalPasso=i;timerSet(sc.passi[i][1]*60,sc.passi[i][0]);timerStart();cambia2();}},"Passo successivo ▶"))),
+    h("div",{class:"steps",style:"margin-top:18px"},passi),
+    h("p",{class:"muted"},"Il conto alla rovescia del passo resta visibile in alto anche se cambi scheda.")
+  );
+}
+function cambia2(){salva();render();}
+
+/* ================= TAB: SORTEGGIO ================= */
+const pool={carte:[...CARTE],ruoli:[...RUOLI],squadre:null};
+let estratto="—",estrattoTipo="";
+function sorteggia(tipo){
+  if(tipo==="squadre"&&(!pool.squadre||!pool.squadre.length))pool.squadre=S.teams.map(t=>t.name);
+  const arr=pool[tipo];
+  if(!arr.length){estratto="Finite!";estrattoTipo=tipo;render();return;}
+  let n=0;const el=()=>$("#drawn");
+  const iv=setInterval(()=>{
+    const e=el();if(!e){clearInterval(iv);return;}
+    e.textContent=arr[Math.floor(Math.random()*arr.length)];
+    if(++n>=12){
+      clearInterval(iv);
+      const i=Math.floor(Math.random()*arr.length);
+      estratto=arr.splice(i,1)[0];estrattoTipo=tipo;render();
+    }
+  },70);
+}
+function rimetti(tipo){
+  if(tipo==="carte")pool.carte=[...CARTE];if(tipo==="ruoli")pool.ruoli=[...RUOLI];if(tipo==="squadre")pool.squadre=S.teams.map(t=>t.name);
+  estratto="—";render();
+}
+function tabSorteggio(){
+  const nom={carte:"Carta della rete",ruoli:"Ruolo",squadre:"Squadra"};
+  if(!pool.squadre)pool.squadre=S.teams.map(t=>t.name);
+  return h("div",{class:"center"},
+    h("div",{class:"chips"},Object.keys(nom).map(k=>h("button",{onclick:()=>sorteggia(k)},"Estrai: "+nom[k]+" ("+pool[k].length+")"))),
+    h("div",{class:"muted",style:"margin-top:14px"},estrattoTipo?nom[estrattoTipo]:"Scegli cosa estrarre"),
+    h("div",{id:"drawn",class:"drawn","aria-live":"polite"},estratto),
+    h("div",{class:"chips"},Object.keys(nom).map(k=>h("button",{class:"sec small",onclick:()=>rimetti(k)},"Rimetti tutte: "+nom[k].toLowerCase())))
+  );
+}
+
+/* ================= RENDER ================= */
+function render(){
+  const nav=$("#nav");nav.replaceChildren();
+  TAB.forEach(([k,n])=>nav.append(h("button",{role:"tab","aria-selected":String(S.tab===k),onclick:()=>{S.tab=k;cambia();}},n)));
+  const m=$("#main");m.replaceChildren();
+  const fn={squadre:tabSquadre,punti:tabPunti,quiz:tabQuiz,timer:tabTimer,scaletta:tabScaletta,sorteggio:tabSorteggio}[S.tab]||tabSquadre;
+  m.append(fn());
+  aggiornaTimer();
+}
+render();
+
+/* ================= ADATTA ALLO SCHERMO (LIM) ================= */
+function adatta(){
+  const z=Math.min(1.8,Math.max(1,window.innerWidth/1366));
+  document.body.style.zoom=z;
+  document.body.style.height=(window.innerHeight/z)+"px";
+}
+window.addEventListener("resize",adatta);adatta();
+
+/* ================= STRUMENTI ================= */
+$("#fs").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();};
+const dlg=$("#dlg");
+$("#menu").onclick=()=>dlg.showModal();
+$("#close").onclick=()=>dlg.close();
+$("#exp").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));
+  a.download="bacheca-bioglow.json";a.click();URL.revokeObjectURL(a.href);
+};
+$("#imp").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.teams))throw 0;S=d;S.quiz=Object.assign({idx:0,filtro:"tutte",pt:2,ord:null},S.quiz||{});salva();dlg.close();render();}catch(x){alert("File non valido.");}};
+  r.readAsText(f);
+};
+$("#reset").onclick=()=>{if(confirm("Azzerare punti e badge di tutte le squadre?")){S.teams.forEach(t=>{t.points=0;t.badges=[];});quizAssegnati={};salva();dlg.close();render();}};
+</script>
+</body>
+</html>
