@@ -255,14 +255,8 @@ function errBox() { return h('div', { class: 'err', id: 'err', style: 'display:n
 function showErr(m) { const e = document.getElementById('err'); if (e) { e.textContent = m; e.style.display = 'block'; } }
 function viewHome() {
   const pre = (new URLSearchParams(location.search).get('c') || '').toUpperCase().slice(0, 8);
-  const mode = ui.home || (pre ? 'student' : null);
+  const mode = ui.home || 'student';
   const wrap = h('div', { class: 'home' }, h('h1', null, 'BIOGLOW ', h('span', { style: 'color:#c99112' }, 'Bacheca')), h('p', { class: 'muted' }, 'Corso LEGO · FIRST LEGO League 2026-27'));
-  if (!mode) {
-    wrap.append(h('div', { class: 'choice' },
-      h('button', { onclick: () => { ui.home = 'student'; render(); } }, 'Sono un alunno'),
-      h('button', { class: 'gold', onclick: () => { ui.home = 'teacher'; render(); } }, 'Sono l\'insegnante')));
-    return wrap;
-  }
   if (mode === 'student') {
     const code = h('input', { type: 'text', maxlength: 8, value: pre, placeholder: 'Codice (5 lettere)', autocapitalize: 'characters', autocomplete: 'off', style: 'text-transform:uppercase;font-size:28px;font-weight:800;letter-spacing:.2em;text-align:center' });
     const name = h('input', { type: 'text', maxlength: 24, placeholder: 'Il tuo nome o soprannome', autocomplete: 'off' });
@@ -283,7 +277,8 @@ function viewHome() {
     };
     wrap.append(h('div', { class: 'card' }, h('h2', null, 'Entra nella classe'), h('label', null, 'Codice della classe'), code, h('label', null, 'Come ti chiami?'), name,
       h('p', { class: 'muted', style: 'margin-top:6px' }, 'Usa solo il nome o un soprannome: niente cognomi.'), errBox(),
-      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: go }, 'Avanti'), h('button', { class: 'sec', onclick: () => { ui.home = null; history.replaceState(null, '', '/'); render(); } }, 'Indietro')), teams));
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: go }, 'Avanti')), teams),
+      h('p', { class: 'center', style: 'margin-top:26px' }, h('a', { href: '#', style: 'color:#44634f;font-size:15px', onclick: e => { e.preventDefault(); ui.home = 'teacher'; render(); } }, 'Area insegnante')));
     return wrap;
   }
   // insegnante
@@ -291,13 +286,14 @@ function viewHome() {
   const tabs = h('div', { class: 'tabsmall' },
     h('button', { 'aria-pressed': String(sub === 'new'), onclick: () => { ui.sub = 'new'; render(); } }, 'Nuovo corso'),
     h('button', { 'aria-pressed': String(sub === 'in'), onclick: () => { ui.sub = 'in'; render(); } }, 'Ho già un corso'));
-  const pin = h('input', { type: 'password', maxlength: 20, placeholder: 'PIN (almeno 4 caratteri)', autocomplete: sub === 'new' ? 'new-password' : 'current-password' });
+  const pin = h('input', { type: 'password', maxlength: 20, placeholder: 'PIN (almeno 6 caratteri)', autocomplete: sub === 'new' ? 'new-password' : 'current-password' });
   let body;
   if (sub === 'new') {
     const nm = h('input', { type: 'text', maxlength: 60, placeholder: 'Es. Corso LEGO · Classe 2A' });
-    body = h('div', null, h('label', null, 'Nome del corso'), nm, h('label', null, 'PIN dell\'insegnante'), pin, errBox(),
+    const key = content.needKey ? h('input', { type: 'password', maxlength: 100, placeholder: 'Codice scuola', autocomplete: 'off' }) : null;
+    body = h('div', null, h('label', null, 'Nome del corso'), nm, key ? h('label', null, 'Codice scuola (per creare corsi)') : null, key, h('label', null, 'PIN dell\'insegnante'), pin, errBox(),
       h('p', { class: 'muted' }, 'Il PIN ti serve per rientrare da un altro computer. Non condividerlo con gli alunni.'),
-      h('div', { class: 'row' }, h('button', { onclick: async () => { try { const r = await api('/api/class/create', { name: nm.value, pin: pin.value }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { showErr(e.message); } } }, 'Crea il corso')));
+      h('div', { class: 'row' }, h('button', { onclick: async () => { try { const r = await api('/api/class/create', { name: nm.value, pin: pin.value, key: key ? key.value : '' }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { showErr(e.message); } } }, 'Crea il corso')));
   } else {
     const cd = h('input', { type: 'text', maxlength: 8, placeholder: 'Codice del corso', autocapitalize: 'characters', style: 'text-transform:uppercase;font-weight:800;letter-spacing:.2em' });
     body = h('div', null, h('label', null, 'Codice del corso'), cd, h('label', null, 'PIN'), pin, errBox(),
@@ -476,7 +472,7 @@ function exportCsv() {
 }
 function tabClasse() {
   const nm = h('input', { type: 'text', maxlength: 60, value: snap.cls.name, 'aria-label': 'Nome del corso' });
-  const pin = h('input', { type: 'password', maxlength: 20, placeholder: 'Nuovo PIN (minimo 4)', autocomplete: 'new-password', 'aria-label': 'Nuovo PIN' });
+  const pin = h('input', { type: 'password', maxlength: 20, placeholder: 'Nuovo PIN (minimo 6)', autocomplete: 'new-password', 'aria-label': 'Nuovo PIN' });
   return h('div', { class: 'grid' },
     h('div', { class: 'card' }, h('h2', null, 'Il corso'), h('label', null, 'Nome'), nm,
       h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'sm', onclick: () => actq('class.rename', { name: nm.value }).then(() => toast('Nome salvato')) }, 'Salva nome')),

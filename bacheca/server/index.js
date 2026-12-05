@@ -288,7 +288,7 @@ const ACTIONS = {
   } },
   'activity.close': { r: 'teacher', fn: async x => { await updateState(x.classId, s => { s.activity = { key: null }; }); } },
   'class.rename': { r: 'teacher', fn: async (x, m) => { const n = str(m.name, 60); if (!n) bad('Nome mancante'); await db.q('update classes set name=$2 where id=$1', [x.classId, n]); } },
-  'class.pin': { r: 'teacher', fn: async (x, m) => { const p = str(m.pin, 20); if (p.length < 4) bad('PIN troppo corto (minimo 4)'); await db.q('update classes set pin_hash=$2 where id=$1', [x.classId, hashPin(p)]); } },
+  'class.pin': { r: 'teacher', fn: async (x, m) => { const p = str(m.pin, 20); if (p.length < 6) bad('PIN troppo corto (minimo 6)'); await db.q('update classes set pin_hash=$2 where id=$1', [x.classId, hashPin(p)]); } },
   'class.resetPoints': { r: 'teacher', fn: async x => { await db.q('update teams set points=0, badges=\'{}\' where class_id=$1', [x.classId]); await db.q('delete from point_log where class_id=$1', [x.classId]); } },
   'class.delete': { r: 'teacher', fn: async x => { await db.q('delete from classes where id=$1', [x.classId]); } },
 
@@ -395,7 +395,7 @@ async function handle(req, res) {
   const ip = ipOf(req);
 
   if (p === '/api/health') return json(res, 200, { ok: true });
-  if (p === '/api/content') return json(res, 200, C.publicContent());
+  if (p === '/api/content') return json(res, 200, Object.assign(C.publicContent(), { needKey: !!process.env.TEACHER_KEY }));
 
   if (p === '/api/qr' && req.method === 'GET') {
     const text = String(url.searchParams.get('text') || '').slice(0, 300);
@@ -418,8 +418,12 @@ async function handle(req, res) {
   if (p === '/api/class/create' && req.method === 'POST') {
     if (!rateLimit('create:' + ip, 10, 3600000)) return json(res, 429, { error: 'Troppe richieste, riprova più tardi' });
     const b = await readBody(req);
+    if (process.env.TEACHER_KEY) {
+      const given = Buffer.from(String(b.key || '').slice(0, 100)), want = Buffer.from(process.env.TEACHER_KEY);
+      if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'Codice scuola non corretto' });
+    }
     const name = str(b.name, 60, 'Nome del corso'); if (!name) bad('Scrivi un nome per il corso');
-    const pin = str(b.pin, 20, 'PIN'); if (pin.length < 4) bad('Il PIN deve avere almeno 4 caratteri');
+    const pin = str(b.pin, 20, 'PIN'); if (pin.length < 6) bad('Il PIN deve avere almeno 6 caratteri');
     const token = rnd(24);
     let code, row;
     for (let i = 0; i < 8 && !row; i++) {

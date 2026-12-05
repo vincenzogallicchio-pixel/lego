@@ -12,9 +12,10 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
   const mk = async (w, h, tag) => { const c = await b.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(tag + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|404|Authentication failed/.test(m.text())) errs.push(tag + ' console: ' + m.text()); }); return p; };
   const T = await mk(1920, 1080, 'LIM');
   await T.goto(BASE);
-  await T.click('button:has-text("Sono l\'insegnante")');
+  await T.click('text=Area insegnante');
   await T.fill('input[placeholder^="Es."]', 'Corso di prova');
-  await T.fill('input[type=password]', '1234');
+  if (await T.locator('input[placeholder="Codice scuola"]').count()) await T.fill('input[placeholder="Codice scuola"]', process.env.KEY || '');
+  await T.fill('input[placeholder^="PIN"]', '123456');
   await T.click('button:has-text("Crea il corso")');
   await T.waitForSelector('.code');
   const code = (await T.textContent('.code')).trim();
