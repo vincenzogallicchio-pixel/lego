@@ -5,7 +5,7 @@ App per il corso LEGO / FIRST LEGO League 2026-27: la LIM dell'insegnante e i te
 ## Cosa fa
 - **Insegnante (LIM):** crea il corso, gestisce squadre, punti e badge, timer e scaletta delle 6 lezioni, lancia quiz e attività sui telefoni, vede le risposte e le foto delle squadre.
 - **Alunni (telefono o tablet):** entrano con il codice (o il QR), scelgono la squadra, rispondono ai quiz, compilano il quaderno digitale, scelgono nome e logo della squadra.
-- **Contenuti:** 6 lezioni con 66 domande di quiz e 20 attività (`server/content.js`).
+- **Contenuti:** 6 lezioni con 50 domande di quiz e 22 attività (`server/content.js`).
 
 ## Struttura
 - `server/` server Node (HTTP + WebSocket), `db.js` crea le tabelle da solo al primo avvio.

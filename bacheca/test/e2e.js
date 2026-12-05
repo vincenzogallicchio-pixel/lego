@@ -1,7 +1,6 @@
 'use strict';
 // Test end-to-end: insegnante + 2 alunni. Richiede server avviato (BASE) e Playwright installato.
 const { chromium } = require('playwright');
-const WebSocket = require('ws');
 const BASE = process.env.BASE || 'http://localhost:3100';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFklEQVR42mNk+M9Qz0AEYBxVSF+FABJADq0xBwqkAAAAAElFTkSuQmCC', 'base64');
 let fails = 0;
@@ -10,7 +9,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
 (async () => {
   const b = await chromium.launch();
   const errs = [];
-  const mk = async (w, h, tag) => { const c = await b.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(tag + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|404/.test(m.text())) errs.push(tag + ' console: ' + m.text()); }); return p; };
+  const mk = async (w, h, tag) => { const c = await b.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(tag + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|404|Authentication failed/.test(m.text())) errs.push(tag + ' console: ' + m.text()); }); return p; };
   const T = await mk(1920, 1080, 'LIM');
   await T.goto(BASE);
   await T.click('button:has-text("Sono l\'insegnante")');
@@ -82,9 +81,9 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
 
   // sicurezza: un alunno non può dare punti
   const tok = await A.evaluate(() => JSON.parse(localStorage.getItem('bacheca-session-v1')));
-  const res = await new Promise(r => { const w = new WebSocket(BASE.replace('http', 'ws') + '/ws?code=' + tok.code + '&token=' + tok.token + '&role=player'); w.on('open', () => w.send(JSON.stringify({ id: 1, a: 'points.add', team: 1, delta: 50 }))); w.on('message', d => { const m = JSON.parse(d); if (m.id === 1) { r(m); w.close(); } }); });
+  const res = await A.evaluate(({ code, token }) => new Promise(r => { const w = new WebSocket(location.origin.replace('http', 'ws') + '/ws?code=' + code + '&token=' + token + '&role=player'); w.onopen = () => w.send(JSON.stringify({ id: 1, a: 'points.add', team: 1, delta: 50 })); w.onmessage = d => { const m = JSON.parse(d.data); if (m.id === 1) { r(m); w.close(); } }; }), tok);
   ok(res.ok === false, 'un alunno non può assegnare punti: ' + res.error);
-  const bad = await new Promise(r => { const w = new WebSocket(BASE.replace('http', 'ws') + '/ws?code=' + tok.code + '&token=sbagliato&role=teacher'); w.on('unexpected-response', () => r('rifiutato')); w.on('open', () => r('aperto')); w.on('error', () => {}); });
+  const bad = await A.evaluate(({ code }) => new Promise(r => { const w = new WebSocket(location.origin.replace('http', 'ws') + '/ws?code=' + code + '&token=sbagliato&role=teacher'); w.onopen = () => r('aperto'); w.onerror = () => r('rifiutato'); }), tok);
   ok(bad === 'rifiutato', 'token insegnante sbagliato rifiutato');
 
   await T.screenshot({ path: process.env.SHOT_T || '/tmp/e2e-lim.png' });
