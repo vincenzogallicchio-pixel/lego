@@ -281,7 +281,18 @@ function viewHome() {
       h('p', { class: 'center', style: 'margin-top:26px' }, h('a', { href: '#', style: 'color:#44634f;font-size:15px', onclick: e => { e.preventDefault(); ui.home = 'teacher'; render(); } }, 'Area insegnante')));
     return wrap;
   }
-  // insegnante
+  // insegnante: prima il PIN di accesso
+  if (content.needKey && !ui.gateKey) {
+    const gk = h('input', { type: 'password', inputmode: 'numeric', maxlength: 100, placeholder: 'PIN di accesso', autocomplete: 'off', style: 'font-size:26px;letter-spacing:.2em;text-align:center' });
+    const enter = async () => {
+      try { await api('/api/gate', { key: gk.value }); ui.gateKey = gk.value; render(); }
+      catch (e) { showErr(e.message); }
+    };
+    gk.addEventListener('keydown', e => { if (e.key === 'Enter') enter(); });
+    wrap.append(h('div', { class: 'card' }, h('h2', null, 'Area insegnante'), h('p', { class: 'muted' }, 'Inserisci il PIN di accesso.'), gk, errBox(),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: enter }, 'Entra'), h('button', { class: 'sec', onclick: () => { ui.home = null; render(); } }, 'Indietro'))));
+    return wrap;
+  }
   const sub = ui.sub || 'new';
   const tabs = h('div', { class: 'tabsmall' },
     h('button', { 'aria-pressed': String(sub === 'new'), onclick: () => { ui.sub = 'new'; render(); } }, 'Nuovo corso'),
@@ -290,10 +301,9 @@ function viewHome() {
   let body;
   if (sub === 'new') {
     const nm = h('input', { type: 'text', maxlength: 60, placeholder: 'Es. Corso LEGO · Classe 2A' });
-    const key = content.needKey ? h('input', { type: 'password', maxlength: 100, placeholder: 'Codice scuola', autocomplete: 'off' }) : null;
-    body = h('div', null, h('label', null, 'Nome del corso'), nm, key ? h('label', null, 'Codice scuola (per creare corsi)') : null, key, h('label', null, 'PIN dell\'insegnante'), pin, errBox(),
+    body = h('div', null, h('label', null, 'Nome del corso'), nm, h('label', null, 'PIN dell\'insegnante'), pin, errBox(),
       h('p', { class: 'muted' }, 'Il PIN ti serve per rientrare da un altro computer. Non condividerlo con gli alunni.'),
-      h('div', { class: 'row' }, h('button', { onclick: async () => { try { const r = await api('/api/class/create', { name: nm.value, pin: pin.value, key: key ? key.value : '' }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { showErr(e.message); } } }, 'Crea il corso')));
+      h('div', { class: 'row' }, h('button', { onclick: async () => { try { const r = await api('/api/class/create', { name: nm.value, pin: pin.value, key: ui.gateKey || '' }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { if (/PIN di accesso/.test(e.message)) { ui.gateKey = null; render(); } showErr(e.message); } } }, 'Crea il corso')));
   } else {
     const cd = h('input', { type: 'text', maxlength: 8, placeholder: 'Codice del corso', autocapitalize: 'characters', style: 'text-transform:uppercase;font-weight:800;letter-spacing:.2em' });
     body = h('div', null, h('label', null, 'Codice del corso'), cd, h('label', null, 'PIN'), pin, errBox(),

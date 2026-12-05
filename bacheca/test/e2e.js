@@ -13,8 +13,8 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
   const T = await mk(1920, 1080, 'LIM');
   await T.goto(BASE);
   await T.click('text=Area insegnante');
+  if (await T.locator('input[placeholder="PIN di accesso"]').count()) { await T.fill('input[placeholder="PIN di accesso"]', process.env.KEY || ''); await T.click('button:has-text("Entra")'); }
   await T.fill('input[placeholder^="Es."]', 'Corso di prova');
-  if (await T.locator('input[placeholder="Codice scuola"]').count()) await T.fill('input[placeholder="Codice scuola"]', process.env.KEY || '');
   await T.fill('input[placeholder^="PIN"]', '123456');
   await T.click('button:has-text("Crea il corso")');
   await T.waitForSelector('.code');

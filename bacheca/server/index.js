@@ -415,12 +415,21 @@ async function handle(req, res) {
     return res.end(Buffer.from(m[2], 'base64'));
   }
 
+  if (p === '/api/gate' && req.method === 'POST') {
+    if (!rateLimit('gate:' + ip, 10, 600000)) return json(res, 429, { error: 'Troppi tentativi, aspetta qualche minuto' });
+    const b = await readBody(req);
+    if (!process.env.TEACHER_KEY) return json(res, 200, { ok: true });
+    const given = Buffer.from(String(b.key || '').slice(0, 100)), want = Buffer.from(process.env.TEACHER_KEY);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'PIN di accesso non corretto' });
+    return json(res, 200, { ok: true });
+  }
+
   if (p === '/api/class/create' && req.method === 'POST') {
     if (!rateLimit('create:' + ip, 10, 3600000)) return json(res, 429, { error: 'Troppe richieste, riprova più tardi' });
     const b = await readBody(req);
     if (process.env.TEACHER_KEY) {
       const given = Buffer.from(String(b.key || '').slice(0, 100)), want = Buffer.from(process.env.TEACHER_KEY);
-      if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'Codice scuola non corretto' });
+      if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'PIN di accesso non corretto' });
     }
     const name = str(b.name, 60, 'Nome del corso'); if (!name) bad('Scrivi un nome per il corso');
     const pin = str(b.pin, 20, 'PIN'); if (pin.length < 6) bad('Il PIN deve avere almeno 6 caratteri');
