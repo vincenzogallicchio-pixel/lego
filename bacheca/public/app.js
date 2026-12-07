@@ -23,7 +23,7 @@ const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.flo
 const lskey = 'bacheca-session-v1';
 
 let content = null, session = null, snap = null, ws = null, off = 0, failures = 0, reconnectTimer = null, pendingRender = false;
-const ui = { tab: 'lezione', stab: 'oggi', home: null, openAct: null, rLesson: null, rAct: null, qLesson: null, qSel: null, pt: 2, dismissed: {}, localChoice: {} };
+const ui = { tab: 'incontro', stab: 'oggi', home: null, openAct: null, rLesson: null, rAct: null, qLesson: null, qSel: null, pt: 2, dismissed: {}, localChoice: {} };
 const pend = {}, timers = {};
 let toastT = null;
 
@@ -251,6 +251,15 @@ function formView(a, data, team, ro) {
 }
 
 /* ================= HOME ================= */
+function privacyBlock() {
+  const P = content.privacy;
+  const cb = h('input', { type: 'checkbox', 'aria-label': P.check, style: 'width:28px;height:28px;min-height:28px;flex:none;accent-color:var(--leaf)' });
+  const box = h('details', { class: 'card', style: 'background:var(--pale);box-shadow:none;margin:14px 0 8px;padding:12px 14px' },
+    h('summary', { style: 'cursor:pointer;font-weight:700;color:var(--forest)' }, P.title + ' (tocca per leggere)'),
+    P.paragraphs.map(([t1, x]) => h('p', { style: 'margin:8px 0 0;font-size:16px' }, h('b', null, t1 + ': '), x)));
+  const lab = h('label', { style: 'display:flex;gap:12px;align-items:center;margin:6px 0;font-weight:600' }, cb, h('span', null, P.check, h('span', { class: 'muted', style: 'font-weight:400' }, ' · ' + P.note)));
+  return { el: h('div', null, box, lab), ok: () => cb.checked };
+}
 function errBox() { return h('div', { class: 'err', id: 'err', style: 'display:none' }); }
 function showErr(m) { const e = document.getElementById('err'); if (e) { e.textContent = m; e.style.display = 'block'; } }
 function viewHome() {
@@ -261,14 +270,16 @@ function viewHome() {
     const code = h('input', { type: 'text', maxlength: 8, value: pre, placeholder: 'Codice (5 lettere)', autocapitalize: 'characters', autocomplete: 'off', style: 'text-transform:uppercase;font-size:28px;font-weight:800;letter-spacing:.2em;text-align:center' });
     const name = h('input', { type: 'text', maxlength: 24, placeholder: 'Il tuo nome o soprannome', autocomplete: 'off' });
     const teams = h('div', { id: 'teams' });
+    const pv = privacyBlock();
     const go = async () => {
       try {
         const info = await api('/api/class/' + encodeURIComponent(code.value.trim().toUpperCase()));
         if (!name.value.trim()) return showErr('Scrivi il tuo nome o soprannome');
+        if (!pv.ok()) return showErr('Per continuare leggi l\'informativa privacy e spunta la casella');
         teams.replaceChildren(h('h3', { style: 'margin:16px 0 8px' }, 'Scegli la tua squadra'),
           h('div', { class: 'grid' }, info.teams.map(t => h('button', { class: 'sec', style: 'min-height:70px;font-size:22px;border-color:' + t.color, onclick: async () => {
             try {
-              const r = await api('/api/join', { code: code.value.trim().toUpperCase(), name: name.value.trim(), teamId: t.id });
+              const r = await api('/api/join', { code: code.value.trim().toUpperCase(), name: name.value.trim(), teamId: t.id, consent: true });
               history.replaceState(null, '', '/'); saveSession({ role: 'player', code: r.code, token: r.token }); ui.home = null; snap = null; connect(); render();
             } catch (e) { showErr(e.message); }
           } }, t.icon + '  ' + t.name))));
@@ -276,7 +287,7 @@ function viewHome() {
       } catch (e) { showErr(e.message); }
     };
     wrap.append(h('div', { class: 'card' }, h('h2', null, 'Entra nella classe'), h('label', null, 'Codice della classe'), code, h('label', null, 'Come ti chiami?'), name,
-      h('p', { class: 'muted', style: 'margin-top:6px' }, 'Usa solo il nome o un soprannome: niente cognomi.'), errBox(),
+      h('p', { class: 'muted', style: 'margin-top:6px' }, 'Usa solo il nome o un soprannome: niente cognomi.'), pv.el, errBox(),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: go }, 'Avanti')), teams),
       h('p', { class: 'center', style: 'margin-top:26px' }, h('a', { href: '#', style: 'color:#44634f;font-size:15px', onclick: e => { e.preventDefault(); ui.home = 'teacher'; render(); } }, 'Area insegnante')));
     return wrap;
@@ -301,9 +312,10 @@ function viewHome() {
   let body;
   if (sub === 'new') {
     const nm = h('input', { type: 'text', maxlength: 60, placeholder: 'Es. Corso LEGO · Classe 2A' });
-    body = h('div', null, h('label', null, 'Nome del corso'), nm, h('label', null, 'PIN dell\'insegnante'), pin, errBox(),
+    const pvt = privacyBlock();
+    body = h('div', null, h('label', null, 'Nome del corso'), nm, h('label', null, 'PIN dell\'insegnante'), pin, pvt.el, errBox(),
       h('p', { class: 'muted' }, 'Il PIN ti serve per rientrare da un altro computer. Non condividerlo con gli alunni.'),
-      h('div', { class: 'row' }, h('button', { onclick: async () => { try { const r = await api('/api/class/create', { name: nm.value, pin: pin.value, key: ui.gateKey || '' }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { if (/PIN di accesso/.test(e.message)) { ui.gateKey = null; render(); } showErr(e.message); } } }, 'Crea il corso')));
+      h('div', { class: 'row' }, h('button', { onclick: async () => { try { if (!pvt.ok()) return showErr('Per continuare leggi l\'informativa privacy e spunta la casella'); const r = await api('/api/class/create', { name: nm.value, pin: pin.value, key: ui.gateKey || '', consent: true }); saveSession({ role: 'teacher', code: r.code, token: r.token }); ui.home = null; connect(); render(); } catch (e) { if (/PIN di accesso/.test(e.message)) { ui.gateKey = null; render(); } showErr(e.message); } } }, 'Crea il corso')));
   } else {
     const cd = h('input', { type: 'text', maxlength: 8, placeholder: 'Codice del corso', autocapitalize: 'characters', style: 'text-transform:uppercase;font-weight:800;letter-spacing:.2em' });
     body = h('div', null, h('label', null, 'Codice del corso'), cd, h('label', null, 'PIN'), pin, errBox(),
@@ -314,7 +326,7 @@ function viewHome() {
 }
 
 /* ================= INSEGNANTE ================= */
-const TTABS = [['lezione', 'Lezione'], ['squadre', 'Squadre'], ['punti', 'Punti'], ['quiz', 'Quiz'], ['attivita', 'Attività'], ['risposte', 'Risposte'], ['sorteggio', 'Sorteggio'], ['classe', 'Classe']];
+const TTABS = [['incontro', 'Incontro'], ['squadre', 'Squadre'], ['punti', 'Punti'], ['quiz', 'Quiz'], ['attivita', 'Attività'], ['risposte', 'Risposte'], ['feedback', 'Feedback'], ['giuria', 'Giuria'], ['materiali', 'Materiali'], ['sorteggio', 'Sorteggio'], ['classe', 'Classe']];
 function viewTeacher() {
   const top = h('div', { class: 'top' },
     h('h1', null, 'BIOGLOW ', h('span', null, 'Bacheca')),
@@ -323,7 +335,7 @@ function viewTeacher() {
     h('div', { id: 'pill', class: 'pill' }),
     h('span', { class: 'conn' + (connOk ? '' : ' on') }, 'Riconnessione…'),
     h('div', { class: 'tools' }, h('button', { onclick: () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } }, 'Schermo intero')));
-  const fn = { lezione: tabLezione, squadre: tabSquadre, punti: tabPunti, quiz: tabQuiz, attivita: tabAttivita, risposte: tabRisposte, sorteggio: tabSorteggio, classe: tabClasse }[ui.tab] || tabLezione;
+  const fn = { incontro: tabIncontro, squadre: tabSquadre, punti: tabPunti, quiz: tabQuiz, attivita: tabAttivita, risposte: tabRisposte, feedback: tabFeedback, giuria: tabGiuria, materiali: tabMateriali, sorteggio: tabSorteggio, classe: tabClasse }[ui.tab] || tabIncontro;
   return h('div', { style: 'display:contents' }, top, h('main', null, fn()));
 }
 
@@ -339,21 +351,153 @@ function timerBox() {
       h('button', { class: 'sec', style: 'min-height:64px;font-size:26px', onclick: () => actq('timer.reset') }, 'Da capo')));
 }
 
-function tabLezione() {
-  const cur = lessonOf(snap.state.lesson), tm = snap.state.timer;
+function tabIncontro() {
+  const cur = lessonOf(snap.state.lesson), tm = snap.state.timer, ck = snap.state.checks || {};
+  const today = new Date().toISOString().slice(0, 10);
   let cum = 0;
+  const note = h('textarea', { placeholder: 'Cosa è andato bene, cosa riprendere…', 'aria-label': 'Note dell\'incontro', onchange: e => actq('note.set', { incontro: cur.key, text: e.target.value }) });
+  note.value = (snap.state.notes || {})[cur.key] || '';
+  const chk = (k, label) => h('label', { class: 'ct', style: 'margin:0;cursor:pointer' }, (() => { const c = h('input', { type: 'checkbox', 'aria-label': 'Fatto: ' + label, onchange: e => actq('check.toggle', { key: k, on: e.target.checked }) }); c.checked = !!ck[k]; return c; })());
+  const nDone = cur.steps.filter((_, i) => ck[cur.key + '-s' + i]).length + (ck[cur.key + '-c'] ? 1 : 0), nTot = cur.steps.length + 1;
   return h('div', null,
-    h('div', { class: 'row', style: 'margin-bottom:14px' }, content.lessons.map(l => h('button', { class: l.key === cur.key ? '' : 'sec', onclick: () => actq('lesson.set', { lesson: l.key }) }, 'Lezione ' + l.n))),
-    h('div', { class: 'card' }, h('h2', null, cur.n + ' · ' + cur.title), h('p', { class: 'muted', style: 'margin-top:6px' }, cur.summary + ' · Core Value: ' + cur.core)),
+    h('div', { class: 'row', style: 'margin-bottom:14px' }, content.lessons.map(l => h('button', { class: l.key === cur.key ? '' : 'sec', style: l.date === today ? 'outline:4px solid var(--gold)' : '', title: l.dateLabel + ' · ' + l.title, onclick: () => actq('lesson.set', { lesson: l.key }) }, String(l.n)))),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('h2', null, 'Incontro ' + cur.n + ' · ' + cur.title), h('span', { class: 'chipb', style: 'font-size:16px' }, cur.dateLabel + ' · ' + cur.time), h('span', { class: 'chipb', style: 'background:var(--pale);font-size:16px' }, cur.tipo)),
+      h('p', { style: 'margin:8px 0 4px' }, cur.summary),
+      h('p', { class: 'muted', style: 'margin:0' }, 'Core Value: ' + cur.core + ' · Notebook: ' + cur.en),
+      h('p', { class: 'muted', style: 'margin:4px 0 0' }, cur.robotica),
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(100 * nDone / nTot) + '%' })), h('span', { class: 'muted' }, nDone + '/' + nTot + ' fatto'))),
     h('div', { class: 'grid' },
       timerBox(),
-      h('div', null, h('h3', { style: 'margin-bottom:10px' }, 'Scaletta'), cur.steps.map((s, i) => {
+      h('div', null, h('h3', { style: 'margin-bottom:10px' }, 'Scaletta (' + cur.dur + ' minuti)'), cur.steps.map((s, i) => {
         const da = cum; cum += s[1];
         const now = tm.label === s[0];
-        return h('div', { class: 'step' + (now ? ' now' : '') }, h('div', { class: 'n' }, String(i + 1)),
-          h('div', { class: 'grow' }, h('b', null, s[0]), h('div', { class: 'muted' }, da + '–' + cum + ' min · ' + s[1] + ' min')),
+        return h('div', { class: 'step' + (now ? ' now' : '') }, chk(cur.key + '-s' + i, s[0]),
+          h('div', { class: 'grow' }, h('b', null, (i + 1) + '. ' + s[0]), h('div', { class: 'muted' }, da + '–' + cum + ' min · ' + s[1] + ' min' + (s[2] ? ' · ' + s[2] : ''))),
           h('button', { class: now ? 'gold' : '', onclick: async () => { try { await act('timer.set', { sec: s[1] * 60, label: s[0] }); await act('timer.start'); } catch (e) { /* toast già mostrato */ } } }, now ? 'In corso' : 'Avvia'));
-      }))));
+      }))),
+    h('div', { class: 'grid', style: 'margin-top:16px' },
+      h('div', { class: 'card' }, h('div', { class: 'row' }, chk(cur.key + '-c', 'consegna'), h('h3', null, 'Consegna per la prossima volta')), h('p', { style: 'margin-top:8px' }, cur.consegna)),
+      h('div', { class: 'card' }, h('h3', null, 'Note dell\'incontro'), h('div', { style: 'margin-top:8px' }, note))));
+}
+
+/* ----- questionario per il pubblico (pagina pubblica) ----- */
+function viewFeedback(code) {
+  const F = content.feedback;
+  const wrap = h('div', { class: 'home' }, h('h1', null, 'Il tuo parere'), h('p', { class: 'muted' }, 'Corso LEGO · FIRST LEGO League 2026-27'));
+  if (ui.fbErr) { wrap.append(h('div', { class: 'err' }, ui.fbErr)); return wrap; }
+  if (!ui.fbInfo || ui.fbCode !== code) {
+    if (ui.fbCode !== code) { ui.fbCode = code; ui.fbInfo = null; api('/api/fb/' + encodeURIComponent(code)).then(i => { ui.fbInfo = i; render(true); }).catch(e => { ui.fbErr = e.message; render(true); }); }
+    wrap.append(h('p', null, 'Caricamento…')); return wrap;
+  }
+  if (ui.fbDone) {
+    wrap.append(h('div', { class: 'card center' }, h('h2', null, 'Grazie! 🌿'), h('p', null, 'Il tuo parere è stato inviato.'), h('button', { onclick: () => { ui.fbDone = false; ui.fbTeam = null; ui.fbR = [0, 0, 0]; render(true); } }, 'Invia un altro parere')));
+    return wrap;
+  }
+  ui.fbR = ui.fbR || [0, 0, 0];
+  wrap.append(h('p', null, F.intro));
+  wrap.append(h('div', { class: 'card' }, h('h3', null, 'Quale squadra hai ascoltato?'), h('div', { class: 'grid', style: 'margin-top:10px' }, ui.fbInfo.teams.map(tm => h('button', { class: ui.fbTeam === tm.id ? '' : 'sec', style: 'min-height:64px;font-size:20px;border-color:' + tm.color, 'aria-pressed': String(ui.fbTeam === tm.id), onclick: () => { ui.fbTeam = tm.id; render(true); } }, tm.icon + '  ' + tm.name)))));
+  F.rating.forEach((q, i) => wrap.append(h('div', { class: 'card' }, h('h3', null, q), h('div', { class: 'row', style: 'margin-top:10px' }, [1, 2, 3, 4, 5].map(v => h('button', { class: ui.fbR[i] === v ? '' : 'sec', style: 'min-width:56px', 'aria-pressed': String(ui.fbR[i] === v), 'aria-label': 'Voto ' + v, onclick: () => { ui.fbR[i] = v; render(true); } }, String(v)))), h('p', { class: 'muted', style: 'margin:6px 0 0' }, '1 = per niente · 5 = moltissimo'))));
+  const c1 = h('textarea', { maxlength: 300, 'aria-label': F.open[0] }), c2 = h('textarea', { maxlength: 300, 'aria-label': F.open[1] });
+  c1.value = ui.fbC1 || ''; c2.value = ui.fbC2 || '';
+  c1.oninput = () => { ui.fbC1 = c1.value; }; c2.oninput = () => { ui.fbC2 = c2.value; };
+  wrap.append(h('div', { class: 'card' }, h('label', { style: 'margin-top:0' }, F.open[0]), c1, h('label', null, F.open[1]), c2));
+  wrap.append(errBox(), h('button', { style: 'min-height:60px;font-size:22px;width:100%', onclick: async () => {
+    if (!ui.fbTeam) return showErr('Scegli la squadra che hai ascoltato');
+    if (ui.fbR.some(v => !v)) return showErr('Rispondi a tutte e tre le domande con un voto da 1 a 5');
+    try { await api('/api/fb', { code, team: ui.fbTeam, r: ui.fbR, c1: ui.fbC1 || '', c2: ui.fbC2 || '' }); ui.fbDone = true; ui.fbC1 = ui.fbC2 = ''; ui.fbR = [0, 0, 0]; render(true); } catch (e) { showErr(e.message); }
+  } }, 'Invia il parere'));
+  return wrap;
+}
+
+function tabFeedback() {
+  const url = location.origin + '/?f=' + snap.cls.code, F = content.feedback;
+  return h('div', null,
+    h('div', { class: 'card' }, h('h2', null, 'Questionario per il pubblico esterno'),
+      h('p', { class: 'muted' }, 'Incontro 7: chi ascolta la presentazione (un\'altra classe, docenti, un esperto) inquadra il QR code e lascia un parere anonimo.'),
+      h('div', { class: 'row', style: 'align-items:flex-start' },
+        h('img', { src: '/api/qr?text=' + encodeURIComponent(url), alt: 'QR code del questionario', style: 'width:220px;height:220px;border-radius:12px;border:2px solid var(--line)' }),
+        h('div', { class: 'grow', style: 'min-width:240px' },
+          h('p', { style: 'font-weight:800;word-break:break-all' }, url),
+          h('button', { class: 'sec sm', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Link copiato'); } catch (e) { toast(url); } } }, 'Copia il link'),
+          h('p', { class: 'muted', style: 'margin-top:12px' }, 'Domande: ' + F.rating.join(' · ') + ' (voto 1-5), più due risposte libere.')))),
+    h('div', { class: 'grid' }, snap.teams.map(t => {
+      const f = (snap.feedback || {})[t.id] || { n: 0, avg: [0, 0, 0], comments: [] };
+      return h('div', { class: 'card' }, h('div', { class: 'row' }, logoEl(t), h('h2', { class: 'grow' }, t.name), h('span', { class: 'chipb', style: 'font-size:16px' }, f.n + (f.n === 1 ? ' parere' : ' pareri'))),
+        F.rating.map((q, i) => h('div', { style: 'margin-top:12px' }, h('div', { class: 'row space' }, h('span', { style: 'font-weight:700' }, q), h('b', null, f.n ? f.avg[i].toFixed(1) + ' / 5' : '—')), h('div', { class: 'bar' }, h('i', { style: 'width:' + (f.avg[i] * 20) + '%' })))),
+        f.comments.length ? h('div', { style: 'margin-top:14px' }, h('h3', null, 'Commenti'), f.comments.map(c => h('div', { class: 'val', style: 'margin-top:8px' }, c.c1 ? h('div', null, '👍 ' + c.c1) : null, c.c2 ? h('div', null, '💡 ' + c.c2) : null))) : null);
+    })));
+}
+
+/* ----- simulazione di giuria ----- */
+let jTeam = null, jKind = 'progetto', jDraft = null;
+function tabGiuria() {
+  const team = snap.teams.find(t => t.id === jTeam) || snap.teams[0]; jTeam = team.id;
+  const R = content.rubrica[jKind];
+  const saved = (snap.jury || []).find(j => j.team === team.id && j.kind === jKind);
+  if (!jDraft || jDraft.key !== team.id + jKind) jDraft = { key: team.id + jKind, scores: Object.assign({}, saved ? saved.scores : {}), note: saved ? saved.note : '' };
+  const note = h('textarea', { 'aria-label': 'Note dei giudici', placeholder: 'Cosa è piaciuto, cosa migliorare, domande fatte…', onchange: e => { jDraft.note = e.target.value; } });
+  note.value = jDraft.note;
+  const avg = (sc) => { const v = Object.values(sc || {}); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '—'; };
+  return h('div', null,
+    h('p', { class: 'muted' }, 'Simulazione di giuria (incontro 10): i docenti compilano la rubrica mentre la squadra presenta. Livelli: 1 Iniziale · 2 In sviluppo · 3 Competente · 4 Eccellente. Le descrizioni sono quelle della rubrica 2025-26: confrontale con la rubrica 2026-27.'),
+    h('div', { class: 'row', style: 'margin-bottom:14px' },
+      h('select', { style: 'width:auto', 'aria-label': 'Squadra', onchange: e => { jTeam = Number(e.target.value); jDraft = null; render(true); } }, snap.teams.map(t => h('option', { value: t.id, selected: t.id === team.id }, t.name))),
+      h('select', { style: 'width:auto', 'aria-label': 'Rubrica', onchange: e => { jKind = e.target.value; jDraft = null; render(true); } }, Object.keys(content.rubrica).map(k => h('option', { value: k, selected: k === jKind }, content.rubrica[k].titolo)))),
+    h('div', { class: 'card' }, h('h2', null, team.name + ' · ' + R.titolo),
+      content.aree.map(([k, nome]) => h('div', { style: 'margin-top:14px' },
+        h('div', { style: 'font-weight:800' }, nome), h('div', { class: 'muted', style: 'margin-bottom:6px' }, R.voci[k]),
+        h('div', { class: 'row' }, [1, 2, 3, 4].map(v => h('button', { class: jDraft.scores[k] === v ? '' : 'sec', 'aria-pressed': String(jDraft.scores[k] === v), style: 'min-width:70px', onclick: () => { jDraft.scores[k] = v; render(true); } }, String(v)))))),
+      h('label', null, 'Note dei giudici'), note,
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { onclick: async () => { jDraft.note = note.value; await actq('jury.save', { team: team.id, kind: jKind, scores: jDraft.scores, note: jDraft.note }); toast('Salvato'); } }, 'Salva la valutazione'))),
+    h('div', { class: 'card' }, h('h3', null, 'Riepilogo'),
+      h('table', { style: 'width:100%;border-collapse:collapse;margin-top:8px' }, h('tbody', null, snap.teams.map(t => {
+        const row = k => (snap.jury || []).find(j => j.team === t.id && j.kind === k);
+        return h('tr', null, h('td', { style: 'padding:8px;border-bottom:1px solid var(--pale);font-weight:700' }, t.name),
+          Object.keys(content.rubrica).map(k => h('td', { style: 'padding:8px;border-bottom:1px solid var(--pale)' }, content.rubrica[k].titolo + ': ', h('b', null, row(k) ? avg(row(k).scores) + ' / 4' : '—'))));
+      })))));
+}
+
+/* ----- materiali scaricabili ----- */
+let matCache = null, matErr = null;
+async function fetchMateriali() {
+  try {
+    const r = await fetch('/api/materiali', { headers: { 'x-code': session.code, 'x-token': session.token } });
+    if (!r.ok) throw new Error('Non autorizzato');
+    matCache = (await r.json()).groups;
+  } catch (e) { matErr = e.message; }
+  render(true);
+}
+async function scarica(f) {
+  try {
+    const r = await fetch('/api/dl?f=' + encodeURIComponent(f), { headers: { 'x-code': session.code, 'x-token': session.token } });
+    if (!r.ok) throw new Error('Download non riuscito');
+    const b = await r.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = f.split('/').pop(); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast(e.message); }
+}
+function matLabel(name) {
+  if (/slide/.test(name)) return 'Slide (PowerPoint)';
+  if (/piano-insegnante/.test(name)) return 'Piano per l\'insegnante (PDF)';
+  if (/scheda/.test(name)) return 'Scheda per gli alunni (PDF, da stampare)';
+  if (/carte/.test(name)) return 'Carte da ritagliare (PDF)';
+  if (/guida/.test(name)) return 'Guida per l\'insegnante (PDF)';
+  if (/registro/.test(name)) return 'Testi per il registro (PDF)';
+  if (/informativa/.test(name)) return 'Informativa privacy (PDF)';
+  return name;
+}
+function tabMateriali() {
+  if (!matCache && !matErr) { fetchMateriali(); return h('div', { class: 'card' }, 'Carico i materiali…'); }
+  if (matErr) return h('div', { class: 'err' }, 'Non riesco a caricare i materiali: ' + matErr, h('div', { style: 'margin-top:10px' }, h('button', { class: 'sec sm', onclick: () => { matErr = null; matCache = null; render(true); } }, 'Riprova')));
+  const cur = lessonOf(snap.state.lesson), dirOf = l => 'i' + String(l.n).padStart(2, '0');
+  const fileRow = (dir, f) => h('div', { class: 'step', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, h('b', null, matLabel(f.name)), h('div', { class: 'muted' }, f.name + ' · ' + Math.round(f.size / 1024) + ' KB')), h('button', { class: 'sm', onclick: () => scarica(dir + '/' + f.name) }, 'Scarica'));
+  const group = (l) => { const d = dirOf(l), files = matCache[d] || []; return files.length ? h('div', { class: 'card' }, h('h3', { style: 'margin-bottom:10px' }, 'Incontro ' + l.n + ' · ' + l.title + (l.key === cur.key ? '  (selezionato)' : '')), files.map(f => fileRow(d, f))) : null; };
+  const gen = matCache.generale || [];
+  return h('div', null,
+    h('p', { class: 'muted' }, 'Scarica qui slide, piani e schede di ogni incontro. I file si aprono con PowerPoint, Google Presentazioni o il lettore PDF del telefono.'),
+    gen.length ? h('div', { class: 'card' }, h('h3', { style: 'margin-bottom:10px' }, 'Per tutto il corso'), gen.map(f => fileRow('generale', f))) : null,
+    group(cur), content.lessons.filter(l => l.key !== cur.key).map(group));
 }
 
 function joinPanel() {
@@ -422,7 +566,7 @@ function tabQuiz() {
   const sel = ui.qSel && L.quiz.some(z => z.k === ui.qSel) ? ui.qSel : (L.quiz[0] && L.quiz[0].k);
   return h('div', null,
     h('div', { class: 'row', style: 'margin-bottom:14px' },
-      h('select', { style: 'width:auto', 'aria-label': 'Lezione', onchange: e => { ui.qLesson = e.target.value; ui.qSel = null; render(true); } }, content.lessons.map(l => h('option', { value: l.key, selected: l.key === L.key }, 'Lezione ' + l.n + ' · ' + l.title))),
+      h('select', { style: 'width:auto', 'aria-label': 'Incontro', onchange: e => { ui.qLesson = e.target.value; ui.qSel = null; render(true); } }, content.lessons.map(l => h('option', { value: l.key, selected: l.key === L.key }, 'Incontro ' + l.n + ' · ' + l.title))),
       h('select', { style: 'width:auto', 'aria-label': 'Punti', onchange: e => { ui.pt = Number(e.target.value); } }, [1, 2, 3, 5].map(n => h('option', { value: n, selected: ui.pt === n }, n + (n === 1 ? ' punto' : ' punti'))))),
     h('div', { class: 'card' }, h('h3', { style: 'margin-bottom:10px' }, 'Scegli la domanda e lanciala: compare sul telefono degli alunni e qui sulla LIM'),
       L.quiz.map((z, i) => h('div', { class: 'step' + (z.k === sel ? ' now' : ''), style: 'cursor:pointer', onclick: () => { ui.qSel = z.k; render(true); } }, h('div', { class: 'n' }, String(i + 1)), h('div', { class: 'grow' }, z.q)))),
@@ -431,7 +575,7 @@ function tabQuiz() {
 
 function tabAttivita() {
   const cur = lessonOf(snap.state.lesson);
-  return h('div', null, h('p', { class: 'muted' }, 'Attività della lezione ' + cur.n + '. "Apri sui telefoni" la mette in evidenza nella scheda "Oggi" di ogni alunno.'),
+  return h('div', null, h('p', { class: 'muted' }, "Attività dell'incontro " + cur.n + '. "Apri sui telefoni" la mette in evidenza nella scheda "Oggi" di ogni alunno.'),
     h('div', { class: 'grid' }, cur.activities.map(a => {
       const open = snap.state.activity.key === a.key;
       return h('div', { class: 'card', style: open ? 'outline:4px solid var(--gold)' : '' }, h('h2', null, a.title), h('p', { class: 'muted', style: 'margin:6px 0 12px' }, a.intro),
@@ -446,7 +590,7 @@ function tabRisposte() {
   const A = L.activities.find(a => a.key === ui.rAct) || L.activities[0];
   return h('div', null,
     h('div', { class: 'row', style: 'margin-bottom:14px' },
-      h('select', { style: 'width:auto', 'aria-label': 'Lezione', onchange: e => { ui.rLesson = e.target.value; ui.rAct = null; render(true); } }, content.lessons.map(l => h('option', { value: l.key, selected: l.key === L.key }, 'Lezione ' + l.n + ' · ' + l.title))),
+      h('select', { style: 'width:auto', 'aria-label': 'Incontro', onchange: e => { ui.rLesson = e.target.value; ui.rAct = null; render(true); } }, content.lessons.map(l => h('option', { value: l.key, selected: l.key === L.key }, 'Incontro ' + l.n + ' · ' + l.title))),
       h('select', { style: 'width:auto', 'aria-label': 'Attività', onchange: e => { ui.rAct = e.target.value; render(true); } }, L.activities.map(a => h('option', { value: a.key, selected: a.key === A.key }, a.title)))),
     h('div', { class: 'grid' }, snap.teams.map(t => h('div', { class: 'card' }, h('div', { class: 'row', style: 'margin-bottom:6px' }, logoEl(t), h('h2', null, t.name)),
       A.fields.filter(f => f.type !== 'identity').map(f => f.type === 'heading' ? h('div', { class: 'hd' }, f.label) : fieldEl(A.key, f, (snap.responses[t.id] || {})[A.key] || {}, t.id, true))))));
@@ -519,7 +663,7 @@ function viewPlayer() {
 function pOggi(t) {
   const cur = lessonOf(snap.state.lesson), ak = snap.state.activity.key;
   if (ak) return h('div', null, h('div', { class: 'ok' }, 'L\'insegnante ha aperto un\'attività per la tua squadra'), formView(ak, snap.responses[ak] || {}, t.id, false));
-  return h('div', null, h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Lezione ' + cur.n), h('h2', null, cur.title), h('p', { style: 'margin-top:8px' }, cur.summary),
+  return h('div', null, h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Incontro ' + cur.n), h('h2', null, cur.title), h('p', { style: 'margin-top:8px' }, cur.summary),
     h('p', { class: 'muted' }, 'Quando l\'insegnante apre un\'attività, la trovi qui. Intanto puoi guardare il tuo Quaderno.')),
     h('button', { onclick: () => { ui.stab = 'quaderno'; render(true); } }, 'Apri il Quaderno'));
 }
@@ -527,7 +671,7 @@ function pQuaderno(t) {
   if (ui.openAct) return h('div', null, h('button', { class: 'sec sm', style: 'margin-bottom:12px', onclick: () => { ui.openAct = null; render(true); } }, '◀ Torna all\'elenco'), formView(ui.openAct, snap.responses[ui.openAct] || {}, t.id, false));
   const curKey = snap.state.lesson;
   return h('div', null, content.lessons.slice().sort((a, b) => (a.key === curKey ? -1 : b.key === curKey ? 1 : a.n - b.n)).map(l => h('div', { class: 'card' },
-    h('h3', null, 'Lezione ' + l.n + ' · ' + l.title + (l.key === curKey ? '  (oggi)' : '')),
+    h('h3', null, 'Incontro ' + l.n + ' · ' + l.title + (l.key === curKey ? '  (oggi)' : '')),
     l.activities.map(a => { const p = progress(a, snap.responses[a.key]); return h('div', { class: 'step', style: 'cursor:pointer;margin-top:10px', onclick: () => { ui.openAct = a.key; render(true); window.scrollTo(0, 0); } }, h('div', { class: 'grow' }, h('b', null, a.title)), h('div', { class: 'bar', style: 'max-width:90px' }, h('i', { style: 'width:' + p + '%' })), h('span', { class: 'muted' }, p + '%')); }))));
 }
 function pSquadra(t) {
@@ -570,6 +714,8 @@ function isEditing() {
 function render(force) {
   const app = $('#app');
   if (!content) return;
+  const fbCode = (new URLSearchParams(location.search).get('f') || '').toUpperCase().slice(0, 8);
+  if (fbCode) { document.body.style.zoom = ''; app.replaceChildren(viewFeedback(fbCode)); $('#overlay').replaceChildren(); return; }
   if (!session) { document.body.style.zoom = ''; app.replaceChildren(viewHome()); $('#overlay').replaceChildren(); return; }
   if (!snap) { app.replaceChildren(h('div', { class: 'home center' }, h('h2', null, 'Connessione…'), h('p', { class: 'muted' }, 'Se è la prima volta della giornata può servire fino a un minuto.'))); return; }
   if (!force && isEditing()) { pendingRender = true; renderOverlay(); updateClocks(); return; }

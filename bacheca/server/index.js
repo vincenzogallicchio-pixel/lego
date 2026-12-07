@@ -10,6 +10,7 @@ const C = require('./content');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, '..', 'public');
+const MAT = path.join(__dirname, '..', 'materiali');
 const MAX_TEAMS = 8;
 
 /* ============ utilità ============ */
@@ -50,7 +51,7 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.so
 
 /* ============ stato di classe ============ */
 const defaultState = () => ({
-  lesson: 'l1',
+  lesson: 'i1', checks: {}, notes: {},
   timer: { label: '', total: 0, rem: 0, running: false, endAt: 0 },
   quiz: { key: null, status: 'idle', pt: 2 },
   activity: { key: null },
@@ -81,13 +82,19 @@ async function loadAll(classId) {
   ]);
   if (!cls.rows[0]) return null;
   const state = Object.assign(defaultState(), cls.rows[0].state || {});
+  if (!C.LESSONS.some(l => l.key === state.lesson)) state.lesson = 'i1';
+  state.checks = state.checks || {}; state.notes = state.notes || {};
+  const [fbk, jur] = await Promise.all([
+    db.q('select team_id,r1,r2,r3,c1,c2,at from feedback where class_id=$1 order by at desc limit 600', [classId]),
+    db.q('select team_id,kind,scores,note from jury where class_id=$1', [classId]),
+  ]);
   let answers = [];
   if (state.quiz.key) {
     answers = (await db.q('select team_id,choice from quiz_answers where class_id=$1 and qkey=$2', [classId, state.quiz.key])).rows;
   }
   const respByTeam = {};
   resp.rows.forEach(r => { (respByTeam[r.team_id] = respByTeam[r.team_id] || {})[r.activity] = r.data; });
-  return { cls: cls.rows[0], state, teams: teams.rows, players: players.rows, respByTeam, answers };
+  return { cls: cls.rows[0], state, teams: teams.rows, players: players.rows, respByTeam, answers, feedback: fbk.rows, jury: jur.rows };
 }
 
 const pubTeam = t => ({ id: t.id, name: t.name, icon: t.icon, color: t.color, points: t.points, badges: t.badges, logo: t.logo_key });
@@ -114,13 +121,26 @@ function quizView(all, role, teamId) {
   return v;
 }
 
+function feedbackSummary(all) {
+  const out = {};
+  all.teams.forEach(t => { out[t.id] = { n: 0, sum: [0, 0, 0], comments: [] }; });
+  all.feedback.forEach(f => {
+    const o = out[f.team_id]; if (!o) return;
+    o.n++; o.sum[0] += f.r1; o.sum[1] += f.r2; o.sum[2] += f.r3;
+    if ((f.c1 || f.c2) && o.comments.length < 30) o.comments.push({ c1: f.c1 || '', c2: f.c2 || '' });
+  });
+  Object.keys(out).forEach(k => { const o = out[k]; o.avg = o.n ? o.sum.map(s => Math.round(10 * s / o.n) / 10) : [0, 0, 0]; delete o.sum; });
+  return out;
+}
 function teacherSnap(all) {
   const memb = {};
   all.players.forEach(p => { (memb[p.team_id || 0] = memb[p.team_id || 0] || []).push({ id: p.id, name: p.name }); });
   return {
     role: 'teacher', now: Date.now(),
     cls: { name: all.cls.name, code: all.cls.code },
-    state: { lesson: all.state.lesson, timer: all.state.timer, activity: all.state.activity },
+    state: { lesson: all.state.lesson, timer: all.state.timer, activity: all.state.activity, checks: all.state.checks, notes: all.state.notes },
+    feedback: feedbackSummary(all),
+    jury: all.jury.map(j => ({ team: j.team_id, kind: j.kind, scores: j.scores, note: j.note })),
     teams: all.teams.map(t => Object.assign(pubTeam(t), { members: memb[t.id] || [] })),
     unassigned: memb[0] || [],
     responses: all.respByTeam,
@@ -287,6 +307,27 @@ const ACTIONS = {
     await updateState(x.classId, s => { s.activity = { key }; });
   } },
   'activity.close': { r: 'teacher', fn: async x => { await updateState(x.classId, s => { s.activity = { key: null }; }); } },
+  'check.toggle': { r: 'teacher', fn: async (x, m) => {
+    const key = str(m.key, 20);
+    if (!/^i\d{1,2}-[a-z0-9]{1,8}$/.test(key)) bad('Voce non valida');
+    const on = !!m.on;
+    await updateState(x.classId, s => { s.checks = s.checks || {}; if (on) s.checks[key] = 1; else delete s.checks[key]; });
+  } },
+  'note.set': { r: 'teacher', fn: async (x, m) => {
+    const k = str(m.incontro, 6); if (!C.LESSONS.some(l => l.key === k)) bad('Incontro non valido');
+    const text = str(m.text || '', 2000);
+    await updateState(x.classId, s => { s.notes = s.notes || {}; if (text) s.notes[k] = text; else delete s.notes[k]; });
+  } },
+  'jury.save': { r: 'teacher', fn: async (x, m) => {
+    const kind = str(m.kind, 10); if (!C.RUBRICA[kind]) bad('Tipo di rubrica non valido');
+    const teamId = int(m.team, 1, 2147483647, 'Squadra');
+    const t = await db.q('select 1 from teams where id=$1 and class_id=$2', [teamId, x.classId]); if (!t.rows[0]) bad('Squadra non trovata');
+    const scores = {};
+    C.AREE_RUBRICA.forEach(([k]) => { const v = m.scores && m.scores[k]; if (v != null) scores[k] = int(v, 1, 4, 'Livello'); });
+    const note = str(m.note || '', 1000);
+    await db.q(`insert into jury(class_id,team_id,kind,scores,note) values($1,$2,$3,$4,$5)
+      on conflict (class_id,team_id,kind) do update set scores=excluded.scores, note=excluded.note, updated_at=now()`, [x.classId, teamId, kind, scores, note]);
+  } },
   'class.rename': { r: 'teacher', fn: async (x, m) => { const n = str(m.name, 60); if (!n) bad('Nome mancante'); await db.q('update classes set name=$2 where id=$1', [x.classId, n]); } },
   'class.pin': { r: 'teacher', fn: async (x, m) => { const p = str(m.pin, 20); if (p.length < 6) bad('PIN troppo corto (minimo 6)'); await db.q('update classes set pin_hash=$2 where id=$1', [x.classId, hashPin(p)]); } },
   'class.resetPoints': { r: 'teacher', fn: async x => { await db.q('update teams set points=0, badges=\'{}\' where class_id=$1', [x.classId]); await db.q('delete from point_log where class_id=$1', [x.classId]); } },
@@ -431,6 +472,7 @@ async function handle(req, res) {
       const given = Buffer.from(String(b.key || '').slice(0, 100)), want = Buffer.from(process.env.TEACHER_KEY);
       if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'PIN di accesso non corretto' });
     }
+    if (b.consent !== true) bad('Per continuare leggi e accetta l\'informativa privacy');
     const name = str(b.name, 60, 'Nome del corso'); if (!name) bad('Scrivi un nome per il corso');
     const pin = str(b.pin, 20, 'PIN'); if (pin.length < 6) bad('Il PIN deve avere almeno 6 caratteri');
     const token = rnd(24);
@@ -438,7 +480,7 @@ async function handle(req, res) {
     for (let i = 0; i < 8 && !row; i++) {
       code = newCode();
       try {
-        const r = await db.q('insert into classes(code,name,pin_hash,teacher_tokens,state) values($1,$2,$3,$4,$5) returning id', [code, name, hashPin(pin), [sha(token)], defaultState()]);
+        const r = await db.q('insert into classes(code,name,pin_hash,teacher_tokens,state,consent_at,consent_version) values($1,$2,$3,$4,$5,now(),$6) returning id', [code, name, hashPin(pin), [sha(token)], defaultState(), C.PRIVACY.version]);
         row = r.rows[0];
       } catch (e) { if (e.code !== '23505') throw e; }
     }
@@ -473,6 +515,7 @@ async function handle(req, res) {
     const b = await readBody(req);
     const cls = await getClassByCode(b.code);
     if (!cls) return json(res, 404, { error: 'Codice non trovato' });
+    if (b.consent !== true) bad('Per entrare leggi e accetta l\'informativa privacy');
     const name = str(b.name, 24, 'Nome'); if (!name) bad('Scrivi il tuo nome o soprannome');
     let teamId = null;
     if (b.teamId != null) {
@@ -482,7 +525,7 @@ async function handle(req, res) {
     const cnt = await db.q('select count(*)::int n from players where class_id=$1', [cls.id]);
     if (cnt.rows[0].n >= 120) bad('Classe piena');
     const token = rnd(24);
-    const r = await db.q('insert into players(class_id,team_id,name,token_hash) values($1,$2,$3,$4) returning id', [cls.id, teamId, name, sha(token)]);
+    const r = await db.q('insert into players(class_id,team_id,name,token_hash,consent_at,consent_version) values($1,$2,$3,$4,now(),$5) returning id', [cls.id, teamId, name, sha(token), C.PRIVACY.version]);
     scheduleBroadcast(cls.id);
     return json(res, 200, { token, playerId: r.rows[0].id, code: cls.code });
   }
@@ -498,6 +541,57 @@ async function handle(req, res) {
       else ok = !!(await db.q('select 1 from players where class_id=$1 and token_hash=$2', [cls.id, th])).rows[0];
     }
     return ok ? json(res, 200, { ok: true }) : json(res, 401, { error: 'Sessione non valida' });
+  }
+
+  // questionario di feedback (pubblico, anonimo)
+  if (p.startsWith('/api/fb/') && req.method === 'GET') {
+    if (!rateLimit('fbg:' + ip, 60, 60000)) return json(res, 429, { error: 'Troppe richieste' });
+    const cls = await getClassByCode(p.slice(8));
+    if (!cls) return json(res, 404, { error: 'Codice non trovato' });
+    const t = await db.q('select id,name,icon,color from teams where class_id=$1 order by pos,id', [cls.id]);
+    return json(res, 200, { name: cls.name, teams: t.rows, feedback: C.FEEDBACK });
+  }
+  if (p === '/api/fb' && req.method === 'POST') {
+    if (!rateLimit('fbp:' + ip, 30, 3600000)) return json(res, 429, { error: 'Hai già inviato diversi pareri: grazie!' });
+    const b = await readBody(req);
+    const cls = await getClassByCode(b.code);
+    if (!cls) return json(res, 404, { error: 'Codice non trovato' });
+    const teamId = int(b.team, 1, 2147483647, 'Squadra');
+    const t = await db.q('select 1 from teams where id=$1 and class_id=$2', [teamId, cls.id]); if (!t.rows[0]) bad('Squadra non trovata');
+    if (!Array.isArray(b.r) || b.r.length !== 3) bad('Rispondi alle tre domande con un voto');
+    const r = b.r.map(v => int(v, 1, 5, 'Voto'));
+    const c1 = str(b.c1 || '', 300), c2 = str(b.c2 || '', 300);
+    const cnt = await db.q('select count(*)::int n from feedback where class_id=$1', [cls.id]);
+    if (cnt.rows[0].n >= 1500) bad('Questionario chiuso');
+    await db.q('insert into feedback(class_id,team_id,r1,r2,r3,c1,c2) values($1,$2,$3,$4,$5,$6,$7)', [cls.id, teamId, r[0], r[1], r[2], c1, c2]);
+    scheduleBroadcast(cls.id);
+    return json(res, 200, { ok: true });
+  }
+
+  // materiali scaricabili (solo insegnante)
+  if ((p === '/api/materiali' || p === '/api/dl') && req.method === 'GET') {
+    const code = String(req.headers['x-code'] || '').toUpperCase().slice(0, 8), token = String(req.headers['x-token'] || '');
+    if (!rateLimit('dl:' + ip, 120, 60000)) return json(res, 429, { error: 'Troppe richieste' });
+    const cls = await getClassByCode(code);
+    if (!cls || !(cls.teacher_tokens || []).includes(sha(token))) return json(res, 401, { error: 'Non autorizzato' });
+    if (p === '/api/materiali') {
+      const groups = {};
+      try {
+        for (const d of fs.readdirSync(MAT)) {
+          const dp = path.join(MAT, d);
+          if (!fs.statSync(dp).isDirectory()) continue;
+          groups[d] = fs.readdirSync(dp).filter(f => /\.(pptx|pdf)$/.test(f)).sort().map(f => ({ name: f, size: fs.statSync(path.join(dp, f)).size }));
+        }
+      } catch (e) { /* cartella assente */ }
+      return json(res, 200, { groups });
+    }
+    const f = String(url.searchParams.get('f') || '');
+    if (!/^(i\d\d|generale)\/[a-z0-9._-]+\.(pptx|pdf)$/.test(f)) return json(res, 400, { error: 'File non valido' });
+    const fp = path.normalize(path.join(MAT, f));
+    if (!fp.startsWith(MAT) || !fs.existsSync(fp)) return json(res, 404, { error: 'File non trovato' });
+    const mime = f.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Disposition': 'attachment; filename="' + path.basename(fp) + '"', 'Cache-Control': 'no-store' });
+    return fs.createReadStream(fp).pipe(res);
   }
 
   // file statici

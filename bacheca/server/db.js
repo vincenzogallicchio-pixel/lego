@@ -77,6 +77,29 @@ create table if not exists images(
 create index if not exists players_class on players(class_id);
 create index if not exists teams_class on teams(class_id);
 create index if not exists images_team on images(team_id, kind);
+
+alter table classes add column if not exists consent_at timestamptz;
+alter table classes add column if not exists consent_version text;
+alter table players add column if not exists consent_at timestamptz;
+alter table players add column if not exists consent_version text;
+create table if not exists feedback(
+  id serial primary key,
+  class_id int not null references classes(id) on delete cascade,
+  team_id int not null references teams(id) on delete cascade,
+  r1 int not null, r2 int not null, r3 int not null,
+  c1 text, c2 text,
+  at timestamptz not null default now()
+);
+create index if not exists feedback_class on feedback(class_id, team_id);
+create table if not exists jury(
+  class_id int not null references classes(id) on delete cascade,
+  team_id int not null references teams(id) on delete cascade,
+  kind text not null,
+  scores jsonb not null default '{}',
+  note text not null default '',
+  updated_at timestamptz not null default now(),
+  primary key(class_id, team_id, kind)
+);
 `;
 
 async function init() {
