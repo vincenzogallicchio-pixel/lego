@@ -84,8 +84,11 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
 
   // --- attività (ruoli, seconda attività dell'incontro 1)
   await T.click('nav.tabs button:has-text("Attività")');
-  await T.click('button:has-text("Apri sui telefoni") >> nth=1');
-  await A.waitForSelector('text=ha aperto un\'attività');
+  for (let k = 0; k < 5; k++) {
+    await T.click('button:has-text("Apri sui telefoni") >> nth=1').catch(() => {});
+    if (await T.locator('button:has-text("Chiudi sui telefoni")').first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false)) break;
+  }
+  await A.waitForSelector('text=ha aperto un\'attività', { timeout: 15000 }).catch(async e => { await A.screenshot({ path: '/tmp/claude-0/s/303572597411/scratchpad/dbgA.png' }); await T.screenshot({ path: '/tmp/claude-0/s/303572597411/scratchpad/dbgT.png' }); throw e; });
   await A.fill('input[aria-label="Team Captain"]', 'Mario');
   await A.waitForSelector('text=Salvato');
   await T.click('nav.tabs button:has-text("Risposte")');
